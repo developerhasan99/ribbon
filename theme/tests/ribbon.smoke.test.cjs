@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false } = {}) {
+function boot(items, { soldOut = false, config = CONFIG } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -39,7 +39,7 @@ function boot(items, { soldOut = false } = {}) {
   const bars = [{ innerHTML: "" }];
   const events = [];
   const document = {
-    getElementById: (id) => (id === "ribbon-config" ? { textContent: JSON.stringify(CONFIG) } : null),
+    getElementById: (id) => (id === "ribbon-config" ? { textContent: JSON.stringify(config) } : null),
     querySelectorAll: () => bars,
     dispatchEvent: (e) => events.push(e),
   };
@@ -93,4 +93,21 @@ test("concurrent sync calls are serialized", async () => {
   const h = boot([product(45000)]);
   await Promise.all([h.Ribbon.sync(), h.Ribbon.sync(), h.Ribbon.sync()]);
   assert.equal(h.cart.items.filter((i) => i.properties._ribbon_gift).length, 1);
+});
+
+test("manual mode: no auto-add, shows add button, addGift adds exactly one", async () => {
+  const h = boot([product(45000)], { config: { ...CONFIG, autoAdd: false, addLabel: { da: "Tilføj gave" } } });
+  await settle(h);
+  assert.equal(h.calls.filter((c) => c.startsWith("cart/add.js")).length, 0);
+  assert.match(h.bars[0].innerHTML, /data-ribbon-add="t1"[^>]*>Tilføj gave/);
+  await h.Ribbon.addGift("t1");
+  await settle(h);
+  assert.deepEqual(h.cart.items.filter((i) => i.properties._ribbon_gift).map((i) => [i.properties._ribbon_gift, i.quantity]), [["t1", 1]]);
+  assert.doesNotMatch(h.bars[0].innerHTML, /data-ribbon-add="t1"/);
+});
+
+test("manual mode still removes gifts that are no longer earned", async () => {
+  const h = boot([product(40000), gift("g1", "t1")], { config: { ...CONFIG, autoAdd: false } });
+  await settle(h);
+  assert.equal(h.cart.items.length, 1);
 });

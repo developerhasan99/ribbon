@@ -75,7 +75,7 @@
     });
 
     Object.keys(open).forEach(function (id) {
-      if (seen[id]) return;
+      if (seen[id] || config.autoAdd === false) return; // manual mode: customer adds via the bar button
       var p = {}; p[GIFT_ATTR] = id;
       adds.push({ id: numericId(open[id].reward.variantId), quantity: 1, properties: p });
     });
@@ -108,6 +108,21 @@
         if (queued) { queued = false; return sync(); }
       });
     return running;
+  }
+
+  /** Manual mode: add the gift for one unlocked tier, then reconcile. */
+  function addGift(tierId) {
+    var tier = config.tiers.filter(function (t) { return t.id === tierId; })[0];
+    if (!tier || !tier.reward || tier.reward.type !== "gift") return Promise.resolve();
+    var p = {}; p[GIFT_ATTR] = tierId;
+    return api("cart/add.js", { items: [{ id: numericId(tier.reward.variantId), quantity: 1, properties: p }] })
+      .catch(function (e) { if (e.status === 422) unavailable[tierId] = true; else throw e; })
+      .then(function () { return api("cart.js"); })
+      .then(function (cart) {
+        document.dispatchEvent(new CustomEvent("ribbon:cart-updated", { detail: { cart: cart } }));
+        return sync(cart);
+      })
+      .catch(function (e) { if (window.console) console.warn(e); });
   }
 
   function doSync(cartArg) {
@@ -190,18 +205,32 @@
     }
     html += '<div class="ribbon__track"><div class="ribbon__fill" style="width:' +
       fillPercent(sub, ths).toFixed(2) + '%"></div></div><div class="ribbon__steps">';
+    var inCart = {};
+    cart.items.forEach(function (i) { var g = giftTierOf(i); if (g) inCart[g] = true; });
     config.tiers.forEach(function (tier, idx) {
       var done = sub >= ths[idx];
+      var canAdd = done && config.autoAdd === false && tier.reward && tier.reward.type === "gift" &&
+        !inCart[tier.id] && !unavailable[tier.id];
       html += '<div class="ribbon__step' + (done ? " is-done" : "") + '">' +
         '<span class="ribbon__dot" aria-hidden="true"></span>' +
         '<span class="ribbon__label">' + esc(t(tier.label).replace("{amount}", money(ths[idx], cur))) +
-        (done ? '<span class="visually-hidden"> ✓</span>' : "") + "</span></div>";
+        (done ? '<span class="visually-hidden"> ✓</span>' : "") + "</span>" +
+        (canAdd ? '<button type="button" class="ribbon__add" data-ribbon-add="' + esc(tier.id) + '">' +
+          esc(t(config.addLabel) || "+") + "</button>" : "") + "</div>";
     });
     html += "</div>";
     for (var k = 0; k < nodes.length; k++) nodes[k].innerHTML = html;
   }
 
-  window.Ribbon = { sync: sync, render: render, plan: plan, version: "1.0.0" };
+  window.Ribbon = { sync: sync, render: render, plan: plan, addGift: addGift, version: "1.1.0" };
+
+  if (document.addEventListener) document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest && e.target.closest("[data-ribbon-add]");
+    if (!b) return;
+    e.preventDefault();
+    b.disabled = true;
+    addGift(b.getAttribute("data-ribbon-add"));
+  });
 
   // Paint instantly from the inline cart (no flash), then reconcile.
   var initial = readJSON("ribbon-cart");

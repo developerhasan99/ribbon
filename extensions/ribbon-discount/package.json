@@ -1,9 +1,31 @@
 {
   "name": "ribbon-discount",
   "version": "1.0.0",
-  "type": "module",
   "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
   "scripts": {
+    "typegen": "npm exec -- shopify app function typegen",
+    "build": "npm exec -- shopify app function build",
+    "preview": "npm exec -- shopify app function run",
     "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@shopify/shopify_function": "~1.0.0"
+  },
+  "codegen": {
+    "schema": "schema.graphql",
+    "documents": "src/*.graphql",
+    "generates": {
+      "./generated/api.ts": {
+        "plugins": [
+          "typescript",
+          "typescript-operations"
+        ]
+      }
+    },
+    "config": {
+      "omitOperationSuffix": true
+    }
   }
 }

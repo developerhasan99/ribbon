@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+/// One row per order — ALL orders, so gift vs non-gift can be compared. Money in shop currency.
+model OrderStat {
+  id                 String   @id // order GID
+  shop               String
+  name               String
+  createdAt          DateTime
+  customerId         String? // numeric id, null for guest checkouts
+  totalShop          Decimal  @db.Decimal(12, 2) // what the customer paid
+  subtotalShop       Decimal  @db.Decimal(12, 2)
+  discountsShop      Decimal  @default(0) @db.Decimal(12, 2) // all discounts on the order
+  presentment        String
+  giftSource         String? // "ribbon" | "kite" | null
+  giftUnits          Int      @default(0)
+  giftRetailShop     Decimal  @default(0) @db.Decimal(12, 2) // list price of free gift units
+  tiers              String   @default("") // comma-separated tier/rule ids
+  freeShipping       Boolean  @default(false)
+  shippingWaivedShop Decimal  @default(0) @db.Decimal(12, 2)
+
+  @@index([shop, createdAt])
+  @@index([shop, customerId])
+}
+
+/// Ribbon's bookkeeping per shop.
+model RibbonSetting {
+  shop       String   @id
+  discountId String?
+  guardId    String?
+  backfillId String? // running bulk operation gid
+  updatedAt  DateTime @updatedAt
+}

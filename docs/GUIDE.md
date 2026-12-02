@@ -19,6 +19,26 @@ No script injection, no widgets builder, no upsells. The theme is edited by us, 
 | Bar (screenshot, Danish market) | 3 steps: 444 kr → 50 ml mystery perfume · 485 kr → free shipping · 485 kr → 50 ml mystery perfume. Gift lines show 0,00 kr with discount titles `FREEGIFT3`/`FREEGIFT4`. |
 | Config storage | App-owned metafields, not readable by us → **copy the exact tier values from the Kite admin screen before cutover.** |
 
+### Live "TryScent Days" settings (read from Kite admin, 2 Dec 2026)
+| Setting | Value | Ribbon |
+|---|---|---|
+| Progress type | Cart subtotal | same |
+| Consider subtotal | **After discount** | before discount — the 30% sale is separate from the campaign (owner, 2 Dec); Functions can only verify before-discount |
+| Goals (SEK) | 600 → gift `FREEGIFT3` · 650 → free shipping (all methods, 100%) `SHIPPING2` · 890 → gift `FREEGIFT4` | `docs/example-config.json` |
+| Per-currency / multi-language | yes (per goal) | `thresholds` / `label` per locale |
+| Show on | cart page + side cart | same (theme snippet) |
+| Combines with | order, product, shipping | same |
+| Schedule / eligibility | continuous / none | not built (ROADMAP M5) |
+| Auto-add free gift | on | `autoAdd` (on/off) |
+| Gift from highest tier only | off | not built |
+| Other Kite discounts | FUEL04-30ML, FUEL04-100ML, FUEL09-MYSTERY disabled; TMP-1PLUS1 in test mode | not migrated |
+
+### Kite analytics definitions (tooltips) → Ribbon
+Revenue collected = paid total of offer orders · Orders with offers (% of all) · AOV of offer orders vs baseline (orders without offer) ·
+DER = discount cost ÷ revenue (Ribbon counts gift list price + waived shipping) · Threshold hit rate = orders that claimed a gift ÷ all orders ·
+First-time buyers · Gift hunter rate = customers who only buy with an offer (flag > 30%) · Segments: loyalists / first-timers / gift hunters.
+All implemented in `app/services/analytics.server.js`.
+
 Shop base currency is **SEK**; the screenshot is in **DKK** → Ribbon must handle multiple presentment currencies (it does: base threshold × rate, or a pinned per-currency amount).
 
 ---
@@ -63,7 +83,7 @@ Shop base currency is **SEK**; the screenshot is in **DKK** → Ribbon must hand
 
 ### Rules (the contract)
 - **Qualifying subtotal** = sum of `original_line_price` of every line **except Ribbon gift lines**, **before discounts**, in the cart's currency.
-  > ⚠️ Decision needed: Kite may measure *after* discounts (e.g. Havsbris 126 → 88,20). Discount Functions see line prices before other functions' discounts, so "before discounts" is the only basis the Function can verify exactly. Recommended: keep before-discounts; adjust thresholds if needed.
+  > Decided (2 Dec 2026): before discounts. Kite is set to "after discount", but the store's 30% sale is independent of the campaign, and Functions can only verify before-discount exactly.
 - **Threshold in cart currency** = `tier.thresholds[CUR]` if set, else `tier.threshold × presentmentCurrencyRate`, rounded to minor units.
 - A tier is **unlocked** when qualifying subtotal ≥ threshold. Tiers are cumulative.
 - A gift line (`_ribbon_gift = <tierId>`) gets **100% off on exactly 1 unit** only if the tier is unlocked, is a gift tier, the line's variant equals the tier's variant, and it's the first line for that tier.

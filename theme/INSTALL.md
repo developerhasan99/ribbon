@@ -60,6 +60,11 @@ Also hide `_`-prefixed properties if the theme prints line properties (most do b
 ## 5. Remove Kite from this theme copy
 Theme editor → App embeds → turn off Kite; delete any Kite blocks/snippets in the cart.
 
+## Manual gift mode
+If the campaign has **Automatically add free gifts** off, the bar shows a button (`.ribbon__add`, text from
+the campaign's "'Add gift' button text") under each unlocked gift goal. Nothing else to wire up: it fires the
+same `ribbon:cart-updated` event as auto mode.
+
 ## Debug
 ```js
 await Ribbon.sync()                         // force a reconcile

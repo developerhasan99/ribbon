@@ -1,14 +1,15 @@
 # Ribbon 🎀
 
-In-house replacement for Kite on TryScent: tiered cart progress bar → free gifts & free shipping, with analytics.
+In-house replacement for Kite: tiered cart progress bar → free gifts & free shipping, with analytics.
+One Shopify app for every store in our Plus organization, hosted on Railway.
 
 - **Start here:** `docs/GUIDE.md` (what Kite does, architecture, rules, cutover)
-- **Plan:** `docs/ROADMAP.md`
+- **Plan / status:** `docs/ROADMAP.md`
+- **Deploy:** `docs/DEPLOY.md`
 - **Theme:** `theme/INSTALL.md`
 
-## Tests
 ```bash
-cd extensions/ribbon-discount && npm test     # discount/guard rules (15)
-node --test theme/tests/*.cjs                  # storefront script (6)
-cd app-src && npm test                         # analytics parser (3)
+npm install
+npm test           # 30 tests
+npm run dev        # shopify app dev (needs a linked app + DATABASE_URL)
 ```

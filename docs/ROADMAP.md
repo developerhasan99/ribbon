@@ -9,18 +9,22 @@ Target: **live in ~2 weeks** with one developer. Each milestone ends with someth
 - [x] Analytics: order parser (Ribbon + Kite history) — 3 tests, aggregates, webhook route
 - [x] Config validation + atomic publish service, Prisma models
 
-## M1 — Scaffold & wire up (day 1–2)
-- [ ] `shopify app init` (React Router template) in this folder; Postgres; deploy to host
-- [ ] Copy `extensions/*`, `app-src/*` → `app/`, append `prisma/ribbon.prisma`; `prisma migrate`
-- [ ] Reconcile function target/field names with generated templates (GUIDE §7); `npm test` stays green
-- [ ] `shopify app deploy`; install on store via custom distribution
-- [ ] Temporary: publish `docs/example-config.json` with a tiny script/route → see discount node "Ribbon — progress bar rewards" in admin
+## M1 — Scaffold & wire up ✅ (code) · ⏳ (needs you)
+- [x] React Router app shell merged in (official template, API 2026-10), Postgres schema + init migration
+- [x] `shopify.app.toml`: scopes + `orders/create` webhook; Railway-ready `Dockerfile`; prod build boots
+- [x] Multi-store: everything keyed by shop, analytics in each shop's own time zone/currency
+- [ ] **You:** `shopify app config link`, Railway project, `shopify app deploy` — see `docs/DEPLOY.md`
+- [ ] Confirm generated function target names (GUIDE §7) once `schema.graphql` exists; `npm test` stays green
 **Done when:** discount + validation exist in admin; `shop.metafields.ribbon.config` renders in a test theme.
 
-## M2 — Admin UI (day 3–5)
-- [ ] **Campaign page** (`app.campaign.jsx`): enable toggle; tier rows (threshold SEK, optional per-currency overrides from `shop.currencySettings`, reward type, variant via App Bridge resource picker, labels per published locale from `shopLocales`, message); remaining/complete texts; Save → `publishConfig` with inline errors
-- [ ] **Dashboard** (`app._index.jsx`): date range (7/30/90 d), KPI tiles from `summary()`, daily chart from `daily()`
-- [ ] Backfill job: bulk operation over orders (last 60 d, or more with `read_all_orders`) → `orderStatFromWebhook`-compatible rows → upsert
+## M2 — Admin UI ✅
+- [x] **Campaign page** (`app/routes/app.campaign.jsx`): enable, auto-add on/off, texts per published locale,
+      goals (threshold, reward, gift via resource picker, cart label, label per locale, pinned per-currency amounts),
+      Save → validate → atomic publish. Goals are sorted by threshold on save.
+- [x] **Analytics** (`app/routes/app._index.jsx`): 7/30/90/365 d; Kite's metrics — revenue vs previous period,
+      orders with offer %, AOV vs baseline, DER, threshold hit rate, first-time buyers, gift-hunter rate,
+      per-goal table, customer segments, daily chart. Verified against Postgres with seeded data.
+- [x] **Backfill**: bulk operation → JSONL → OrderStat (skips existing rows), started from the Analytics page.
 **Done when:** a non-dev can change a threshold and see it on the storefront after refresh; dashboard shows Kite-era history.
 
 ## M3 — Theme integration & QA (day 6–8)
@@ -47,3 +51,4 @@ Target: **live in ~2 weeks** with one developer. Each milestone ends with someth
 - Storefront funnel analytics (bar seen → tier unlocked) via Web Pixel extension
 - Gift COGS in dashboard (inventoryItem.unitCost)
 - Schedule start/end dates
+- Customer eligibility (markets / customer tags), "gift from highest tier only" — Kite has them, TryScent doesn't use them

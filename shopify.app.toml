@@ -1,0 +1,27 @@
+# Filled in by `shopify app config link` (client_id, name, application_url, redirect urls).
+client_id = ""
+name = "Ribbon"
+embedded = true
+
+[access_scopes]
+# read_all_orders: backfill older than 60 days (request it in the Partner Dashboard).
+scopes = "write_discounts,read_orders,read_all_orders,read_products,write_validations"
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  [[webhooks.subscriptions]]
+  topics = ["app/scopes_update"]
+  uri = "/webhooks/app/scopes_update"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/create"]
+  uri = "/webhooks/orders/create"
+
+[access.admin]
+direct_api_mode = "offline"
+embedded_app_direct_api_access = true

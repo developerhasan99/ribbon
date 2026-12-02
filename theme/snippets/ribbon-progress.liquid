@@ -34,6 +34,8 @@
     .ribbon__dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #111; background: #fff; display: grid; place-items: center; }
     .ribbon__step.is-done .ribbon__dot::after { content: ""; width: 10px; height: 6px; border: solid #111; border-width: 0 0 2.5px 2.5px; transform: translateY(-2px) rotate(-45deg); }
     .ribbon__step:not(.is-done) .ribbon__dot { border-color: #bbb; }
+    .ribbon__add { margin-top: 2px; padding: 6px 12px; font: inherit; font-size: 13px; border: 1px solid #111; border-radius: 4px; background: #fff; cursor: pointer; }
+    .ribbon__add[disabled] { opacity: .5; cursor: default; }
     .ribbon__remaining { text-align: center; font-size: 14px; margin: 0 0 14px; }
   </style>
 {%- endif -%}
