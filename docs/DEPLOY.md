@@ -3,6 +3,16 @@
 One app, one Railway service, installed on every store in the Shopify Plus organization
 (Partner Dashboard → Distribution → **Custom distribution → Plus organization**).
 
+## Current setup (2 Dec 2026)
+| What | Where |
+|---|---|
+| Shopify app | "Ribbon", Dev Dashboard org MAGYX, client id `69d0a9b894e45b82887b04b12f73a003` (linked in `shopify.app.toml`) |
+| Railway | project `vibrant-acceptance` → services `ribbon` (GitHub `developerhasan99/ribbon`, auto-deploys `main`) + `Postgres` |
+| URL | https://ribbon-production.up.railway.app (port 8080) |
+| Shopify API version | 2026-10 for app, webhooks and both functions — versions expire after ~12 months, bump all together |
+
+Steps 1–3 below are done and the app is live (2 Dec 2026). `SHOPIFY_API_SECRET` is set in Railway by hand — never commit it.
+
 ## 1. Register the app (once, interactive, ~1 min)
 ```bash
 cd ~/Desktop/ribbon
