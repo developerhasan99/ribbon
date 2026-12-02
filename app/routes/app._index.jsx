@@ -209,23 +209,33 @@ export default function Offers() {
             detail={active ? active.summary : "Activate an offer to show the bar"}
             tone={active ? "success" : undefined}
           />
-          <StatCard
-            label="Revenue from offers · 30 days"
-            value={stats ? formatMoney(stats.revenue, currency) : "—"}
-            detail={stats?.revenueChange != null ? `${stats.revenueChange >= 0 ? "+" : ""}${formatPercent(stats.revenueChange)} vs previous 30 days` : undefined}
-            tone={stats?.revenueChange != null ? (stats.revenueChange >= 0 ? "success" : "critical") : undefined}
-          />
-          <StatCard
-            label="Orders with offers · 30 days"
-            value={stats ? String(stats.offerOrders) : "—"}
-            detail={stats ? `${formatPercent(stats.offerRate)} of ${stats.orders} orders` : undefined}
-          />
-          <StatCard
-            label="AOV lift · 30 days"
-            value={stats ? `${stats.aovLift >= 0 ? "+" : ""}${formatMoney(stats.aovLift, currency)}` : "—"}
-            detail={stats ? `vs ${formatMoney(stats.baseline, currency)} without an offer` : undefined}
-            tone={stats && stats.aovLift > 0 ? "success" : undefined}
-          />
+          {stats?.offerOrders ? (
+            <>
+              <StatCard
+                label="Revenue from Ribbon offers · 30 days"
+                value={formatMoney(stats.revenue, currency)}
+                detail={stats.revenueChange != null ? `${stats.revenueChange >= 0 ? "+" : ""}${formatPercent(stats.revenueChange)} vs previous 30 days` : "First 30 days"}
+                tone={stats.revenueChange != null ? (stats.revenueChange >= 0 ? "success" : "critical") : undefined}
+              />
+              <StatCard
+                label="Orders with a Ribbon offer · 30 days"
+                value={String(stats.offerOrders)}
+                detail={`${formatPercent(stats.offerRate)} of ${stats.orders} orders`}
+              />
+              <StatCard
+                label="AOV lift · 30 days"
+                value={`${stats.aovLift >= 0 ? "+" : ""}${formatMoney(stats.aovLift, currency)}`}
+                detail={`vs ${formatMoney(stats.baseline, currency)} for orders without any offer`}
+                tone={stats.aovLift > 0 ? "success" : undefined}
+              />
+            </>
+          ) : (
+            <>
+              <StatCard label="Revenue from Ribbon offers" value="—" detail="Counted from the first order that gets a Ribbon reward" />
+              <StatCard label="Orders with a Ribbon offer" value="—" detail="No orders with a Ribbon reward yet" />
+              <StatCard label="AOV lift" value="—" detail="Compared with orders that got no offer" />
+            </>
+          )}
         </InlineGrid>
 
         <Layout>

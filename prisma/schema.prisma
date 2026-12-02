@@ -41,9 +41,11 @@ model OrderStat {
   giftSource         String? // "ribbon" | "kite" | null
   giftUnits          Int      @default(0)
   giftRetailShop     Decimal  @default(0) @db.Decimal(12, 2) // list price of free gift units
-  tiers              String   @default("") // comma-separated tier/rule ids
-  freeShipping       Boolean  @default(false)
+  tiers              String   @default("") // Ribbon goal ids that applied (+ free_shipping / order_discount)
+  ribbon             Boolean  @default(false) // got a Ribbon reward (gift, shipping or order discount)
+  freeShipping       Boolean  @default(false) // Ribbon shipping discount applied
   shippingWaivedShop Decimal  @default(0) @db.Decimal(12, 2)
+  orderDiscountShop  Decimal  @default(0) @db.Decimal(12, 2) // Ribbon order discount amount
 
   @@index([shop, createdAt])
   @@index([shop, customerId])

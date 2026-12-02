@@ -247,14 +247,18 @@ export default function Analytics() {
           </Banner>
         ) : null}
 
-        {s.orders === 0 && !running ? (
+        {s.offerOrders === 0 && !running ? (
           <Card>
             <EmptyState
-              heading="No orders in this period yet"
+              heading="No orders with a Ribbon offer in this period"
               action={{ content: "Import order history", onAction: () => importer.submit({ days: "365" }, { method: "POST" }) }}
               image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
-              <p>New orders appear here automatically. Import past orders, including Kite-era gifts, to see history.</p>
+              <p>
+                Only rewards given by Ribbon are counted, never other apps or discount codes. Numbers appear after
+                the first order that gets a Ribbon gift, shipping or order discount. Importing past orders gives the
+                baseline (orders without any offer) more history.
+              </p>
             </EmptyState>
           </Card>
         ) : (
@@ -264,27 +268,27 @@ export default function Analytics() {
               <InlineGrid columns={{ xs: 1, sm: 2, md: 4 }} gap="400">
                 <Metric
                   label="Revenue collected"
-                  help="What customers paid on orders that got an offer (after discounts)."
+                  help="What customers paid on orders that got a Ribbon reward (after discounts)."
                   value={m(s.revenue)}
                   detail={s.revenueChange == null ? "No previous period data" : `${s.revenueChange >= 0 ? "+" : ""}${formatPercent(s.revenueChange)} vs previous period`}
                   tone={s.revenueChange == null ? undefined : s.revenueChange >= 0 ? "success" : "critical"}
                 />
                 <Metric
                   label="Orders with offers"
-                  help="Orders that got a free gift or a shipping or order discount from Ribbon (or Kite before the switch)."
+                  help="Orders that got a free gift, shipping discount or order discount from Ribbon. Other apps and discount codes never count."
                   value={formatNumber(s.offerOrders)}
                   detail={`${formatPercent(s.offerRate)} of ${formatNumber(s.orders)} orders`}
                 />
                 <Metric
                   label="Average order value"
-                  help="Revenue ÷ orders, for orders with an offer. Baseline = orders without one."
+                  help="Revenue ÷ orders, for orders with a Ribbon reward. Baseline = orders with no offer at all."
                   value={m(s.aov)}
                   detail={`${s.aovLift >= 0 ? "+" : ""}${m(s.aovLift)} vs ${m(s.baseline)} baseline`}
                   tone={s.aovLift >= 0 ? "success" : "critical"}
                 />
                 <Metric
                   label="DER"
-                  help="Discount efficiency ratio: reward cost ÷ revenue. Cost = gift list price + waived shipping. Lower is better."
+                  help="Discount efficiency ratio: Ribbon reward cost ÷ revenue. Cost = gift list price + shipping and order discounts given. Lower is better."
                   value={formatPercent(s.der)}
                   detail={`${m(s.cost)} in rewards`}
                   tone={derTone}
@@ -392,7 +396,8 @@ export default function Analytics() {
             <BlockStack gap="100">
               <Text as="h2" variant="headingMd">Import order history</Text>
               <Text as="p" tone="subdued">
-                Adds past orders, including Kite gifts, so the numbers above include history. Safe to run again: orders already imported are skipped.
+                Adds past orders so the baseline (orders without any offer) has more history. Only Ribbon rewards are
+                ever counted as offers. Safe to run again: orders already imported are skipped.
               </Text>
             </BlockStack>
             <InlineStack gap="200" blockAlign="end">

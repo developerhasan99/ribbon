@@ -2,7 +2,7 @@
 // start() kicks it off; poll() is called by the dashboard loader and imports
 // the JSONL once Shopify reports COMPLETED. Existing rows are never overwritten.
 import prisma from "../db.server";
-import { rowsFromJsonl } from "./order-stat";
+import { ribbonTitlesFrom, rowsFromJsonl } from "./order-stat";
 import { gql } from "./gql.server";
 
 const ordersQuery = (since) => `{
@@ -13,9 +13,9 @@ const ordersQuery = (since) => `{
       totalPriceSet { shopMoney { amount } }
       subtotalPriceSet { shopMoney { amount } }
       totalDiscountsSet { shopMoney { amount } }
-      shippingLine { originalPriceSet { shopMoney { amount } } }
-      lineItems { edges { node { quantity originalUnitPriceSet { shopMoney { amount } } customAttributes { key value } } } }
-      discountApplications { edges { node { targetType value { ... on PricingPercentageValue { percentage } ... on MoneyV2 { amount } } } } }
+      shippingLine { originalPriceSet { shopMoney { amount } } discountAllocations { allocatedAmountSet { shopMoney { amount } } discountApplication { index } } }
+      lineItems { edges { node { quantity originalUnitPriceSet { shopMoney { amount } } customAttributes { key value } discountAllocations { allocatedAmountSet { shopMoney { amount } } discountApplication { index } } } } }
+      discountApplications { edges { node { __typename index targetType ... on AutomaticDiscountApplication { title } } } }
     } }
   }
 }`;
@@ -52,7 +52,8 @@ export async function pollBackfill(admin, shop) {
 }
 
 async function importJsonl(shop, text) {
-  const rows = rowsFromJsonl(shop, text);
+  const offers = await prisma.offer.findMany({ where: { shop }, select: { name: true, settings: true } });
+  const rows = rowsFromJsonl(shop, text, ribbonTitlesFrom(offers));
   let n = 0;
   for (let i = 0; i < rows.length; i += 1000) {
     n += (await prisma.orderStat.createMany({ data: rows.slice(i, i + 1000), skipDuplicates: true })).count;

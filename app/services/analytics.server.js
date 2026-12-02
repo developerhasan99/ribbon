@@ -1,9 +1,10 @@
 // Dashboard numbers for a date range, mirroring Kite's analytics page.
-// Money in shop currency. "Offer order" = got a Ribbon/Kite gift or free shipping.
+// Money in shop currency. "Offer order" = got a RIBBON reward (gift, shipping or
+// order discount) — see order-stat.js. Nothing else is credited to Ribbon.
 // Definitions (same as Kite's tooltips):
 //   revenue        what customers paid on offer orders (after discounts)
-//   aov / baseline AOV of offer orders vs orders without an offer
-//   der            discount cost ÷ revenue; our cost = gift list price + waived shipping
+//   aov / baseline AOV of offer orders vs orders with no offer at all (Ribbon or Kite)
+//   der            reward cost ÷ revenue; cost = gift list price + waived shipping + order discount
 //   hitRate        orders that got a gift ÷ all orders
 //   firstTime      offer orders that were the customer's first order ÷ offer orders
 //   segments       customers with an order in range, by their whole history:
@@ -11,7 +12,9 @@
 //                  loyalists = ≥2 orders, at least one without an offer
 import prisma from "../db.server";
 
-const OFFER = `("giftUnits" > 0 OR "freeShipping")`;
+const OFFER = `"ribbon"`;
+// Baseline excludes Kite-gift orders too, so the old app doesn't inflate or deflate it.
+const BASELINE = `(NOT "ribbon" AND "giftSource" IS NULL)`;
 
 async function totals(shop, from, to) {
   const [r] = await prisma.$queryRawUnsafe(`
@@ -21,10 +24,11 @@ async function totals(shop, from, to) {
            count(*) FILTER (WHERE "freeShipping")::int                AS "freeShippingOrders",
            coalesce(sum("totalShop") FILTER (WHERE ${OFFER}), 0)::float AS revenue,
            coalesce(avg("totalShop") FILTER (WHERE ${OFFER}), 0)::float AS aov,
-           coalesce(avg("totalShop") FILTER (WHERE NOT ${OFFER}), 0)::float AS baseline,
+           coalesce(avg("totalShop") FILTER (WHERE ${BASELINE}), 0)::float AS baseline,
            coalesce(sum("giftUnits"), 0)::int                         AS "giftsGiven",
            coalesce(sum("giftRetailShop"), 0)::float                  AS "giftCost",
-           coalesce(sum("shippingWaivedShop"), 0)::float              AS "shippingCost"
+           coalesce(sum("shippingWaivedShop"), 0)::float              AS "shippingCost",
+           coalesce(sum("orderDiscountShop"), 0)::float               AS "orderDiscountCost"
     FROM "OrderStat" WHERE shop = $1 AND "createdAt" >= $2 AND "createdAt" < $3`, shop, from, to);
   return r;
 }
@@ -55,15 +59,14 @@ export async function summary(shop, from, to) {
     prisma.$queryRawUnsafe(`
       SELECT t AS tier, count(*)::int AS orders,
              sum("totalShop")::float AS revenue, avg("totalShop")::float AS aov,
-             sum("giftRetailShop" + "shippingWaivedShop")::float AS cost
-      FROM (SELECT *, unnest(string_to_array(
-              "tiers" || CASE WHEN "freeShipping" THEN ',free_shipping' ELSE '' END, ',')) AS t
-            FROM "OrderStat" WHERE shop = $1 AND "createdAt" >= $2 AND "createdAt" < $3) x
+             sum("giftRetailShop" + "shippingWaivedShop" + "orderDiscountShop")::float AS cost
+      FROM (SELECT *, unnest(string_to_array("tiers", ',')) AS t
+            FROM "OrderStat" WHERE shop = $1 AND "ribbon" AND "createdAt" >= $2 AND "createdAt" < $3) x
       WHERE t <> '' GROUP BY t ORDER BY orders DESC`, shop, from, to),
   ]);
 
   const pct = (a, b) => (b ? a / b : 0);
-  const cost = cur.giftCost + cur.shippingCost;
+  const cost = cur.giftCost + cur.shippingCost + cur.orderDiscountCost;
   const seg = segments[0];
   return {
     ...cur,
