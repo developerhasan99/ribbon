@@ -1,10 +1,14 @@
-// Pure config validation, shared by the admin action and tests.
+// Pure validation of the runtime config JSON (the contract the functions and
+// ribbon.js read). Editor-level checks live in offer-settings.js.
+const REWARDS = new Set(["gift", "free_shipping", "order_discount"]);
+
 export function validateConfig(c) {
   const errors = [];
   if (!c || c.version !== 1) errors.push("version must be 1");
   if (!Array.isArray(c?.tiers) || c.tiers.length === 0) errors.push("at least one tier is required");
   if (c?.tiers?.length > 5) errors.push("max 5 tiers");
   if (c?.autoAdd !== undefined && typeof c.autoAdd !== "boolean") errors.push("autoAdd must be true/false");
+  if (c?.progress !== undefined && !["subtotal", "quantity"].includes(c.progress)) errors.push("progress must be subtotal|quantity");
   const ids = new Set();
   (c?.tiers || []).forEach((t, i) => {
     const n = `tier ${i + 1}`;
@@ -13,12 +17,15 @@ export function validateConfig(c) {
     ids.add(t.id);
     if (!(Number(t.threshold) > 0)) errors.push(`${n}: threshold must be > 0`);
     const type = t.reward?.type;
-    if (type !== "gift" && type !== "free_shipping") errors.push(`${n}: reward.type must be gift|free_shipping`);
+    if (!REWARDS.has(type)) errors.push(`${n}: reward.type must be gift|free_shipping|order_discount`);
     if (type === "gift" && !/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(t.reward.variantId || ""))
       errors.push(`${n}: gift needs a ProductVariant gid`);
+    if ((type === "order_discount" || (type === "free_shipping" && t.reward.value != null)) && !(Number(t.reward.value) > 0))
+      errors.push(`${n}: discount value must be > 0`);
     for (const [cur, v] of Object.entries(t.thresholds || {}))
       if (!/^[A-Z]{3}$/.test(cur) || !(Number(v) > 0)) errors.push(`${n}: bad currency override ${cur}`);
   });
-  if (JSON.stringify(c).length > 9000) errors.push("config too large");
+  // Function input metafields are capped at 10 kB.
+  if (JSON.stringify(c).length > 9500) errors.push("config too large (shorten texts or remove a language)");
   return errors;
 }

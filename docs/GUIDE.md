@@ -28,9 +28,9 @@ No script injection, no widgets builder, no upsells. The theme is edited by us, 
 | Per-currency / multi-language | yes (per goal) | `thresholds` / `label` per locale |
 | Show on | cart page + side cart | same (theme snippet) |
 | Combines with | order, product, shipping | same |
-| Schedule / eligibility | continuous / none | not built (ROADMAP M5) |
+| Schedule / eligibility | continuous / none | built (schedule, tags, logged in, countries) |
 | Auto-add free gift | on | `autoAdd` (on/off) |
-| Gift from highest tier only | off | not built |
+| Gift from highest tier only | off | built (`highestGiftOnly`) |
 | Other Kite discounts | FUEL04-30ML, FUEL04-100ML, FUEL09-MYSTERY disabled; TMP-1PLUS1 in test mode | not migrated |
 
 ### Kite analytics definitions (tooltips) → Ribbon
@@ -91,24 +91,36 @@ Shop base currency is **SEK**; the screenshot is in **DKK** → Ribbon must hand
 
 ---
 
-## 4. Config (JSON, `ribbon/config`)
+## 4. Offers and the runtime config
 
-See `docs/example-config.json`. Fields:
+Merchants edit **offers** in the admin (Prisma `Offer`, settings JSON). One offer per shop is **Active**;
+activating publishes it (`app/services/offer-settings.js` → `buildRuntime`) as:
+
+| Published | Where | Read by |
+|---|---|---|
+| `config` JSON | discount `$app:ribbon/config`, shop `$app:ribbon/config`, shop `ribbon/config` | discount fn, guard fn, theme |
+| `vars` JSON `{ tags, start, end }` | discount + validation `$app:ribbon/vars` | function **input variables** (customer tags, schedule window in shop-local time) |
+| discount settings | the one automatic discount (title, combinesWith, startsAt/endsAt, classes) | Shopify |
+
+Runtime config fields (all optional except `version`, `tiers`):
 
 | Field | Notes |
 |---|---|
-| `version` | must be `1` (anything else → app does nothing) |
-| `enabled` | kill switch |
-| `tiers[].id` | short stable id (`t1`), stored on gift lines and orders. Don't rename after launch. |
-| `tiers[].threshold` | SEK, major units |
-| `tiers[].thresholds` | optional `{ "DKK": 444, "EUR": 45 }` pinned amounts per market currency |
-| `tiers[].reward` | `{ "type": "gift", "variantId": "gid://shopify/ProductVariant/…" }` or `{ "type": "free_shipping" }` |
-| `tiers[].label` | `{ "sv": "…", "da": "…", "en": "…" }`, `{amount}` placeholder |
-| `tiers[].message` | discount title shown in cart/checkout (e.g. `FREEGIFT1`) |
-| `remaining` / `complete` | optional text above the bar, `{amount}` = amount left to next tier |
-| `guardMessage` | checkout error text |
+| `version` | must be `1` (anything else → nothing happens) |
+| `enabled` | false when no offer is active (kill switch) |
+| `progress` | `subtotal` (default) or `quantity` |
+| `basis` | `before` (default) / `after` — storefront only; functions always verify before-discount |
+| `autoAdd`, `highestGiftOnly`, `widgetOnly` | gift behaviour (Kite "Advanced settings") |
+| `eligibility` | `{ loggedIn, tags: [], countries: { mode: include\|exclude, codes: [] } }` |
+| `startsAt` / `endsAt` | UTC ISO; storefront hides the bar outside the window |
+| `showHeading`, `remaining`, `complete`, `addLabel` | texts per locale; `{amount}`, Kite `{{MIN_AMOUNT}}` `{{CURRENCY}}` |
+| `display` | `{ cartPage, sideCart, productPage }` ↔ snippet `location: page\|drawer\|product` |
+| `design` | `{ barFill, barEmpty, text, icon, background, border, textSize, spacingY, paddingX, radius }` → CSS variables |
+| `tiers[]` | `{ id, threshold, thresholds: {CUR: n}, reward, message, label: {loc} }` |
+| `reward` | `{ type: "gift", variantId }` · `{ type: "free_shipping"\|"order_discount", valueType: "percentage"\|"fixed", value }` |
 
----
+Only one shipping and one order discount apply (the highest unlocked goal of each); every unlocked gift applies
+(or only the highest with `highestGiftOnly`). Gifts never count toward progress and are excluded from order discounts.
 
 ## 5. Repository layout
 

@@ -1,65 +1,99 @@
 // Ribbon rule engine — pure functions, no Shopify imports.
 // The SAME logic is mirrored in theme/assets/ribbon.js (keep them in sync;
-// tests/rules.test.js is the contract both must satisfy).
+// tests/rules.test.js and theme/tests are the contract both must satisfy).
 //
-// Config shape (stored as JSON in metafields, see docs/GUIDE.md §4):
+// Config (JSON in metafields; full reference in docs/GUIDE.md §4):
 // {
-//   "version": 1,
-//   "enabled": true,
-//   "tiers": [
-//     { "id": "t1", "threshold": 444, "thresholds": { "DKK": 444 },
-//       "reward": { "type": "gift", "variantId": "gid://shopify/ProductVariant/123" },
-//       "message": "FREEGIFT1", "label": { "da": "Køb for {amount} ..." } },
-//     { "id": "t2", "threshold": 485, "reward": { "type": "free_shipping" }, ... }
-//   ]
+//   version: 1, enabled: true,
+//   progress: "subtotal" | "quantity",         // what the goals count
+//   autoAdd: true, highestGiftOnly: false, widgetOnly: false,
+//   eligibility: { loggedIn, tags: [..], countries: { mode: "include"|"exclude", codes: [..] } },
+//   tiers: [{ id, threshold, thresholds: { DKK: 444 },
+//             reward: { type: "gift", variantId }
+//                   | { type: "free_shipping", valueType: "percentage"|"fixed", value }
+//                   | { type: "order_discount", valueType: "percentage"|"fixed", value },
+//             message, label: { sv: "…" } }]
 // }
-// `threshold` is in the shop's base currency (SEK). `thresholds` optionally
-// pins an exact amount per presentment currency (otherwise base * rate).
+// Subtotal thresholds are in the shop's base currency; `thresholds` pins an
+// exact amount per presentment currency (otherwise base × rate).
 
 export const GIFT_ATTRIBUTE = "_ribbon_gift";
 
-/** Threshold for a tier in the cart's currency, in minor units (öre/cents). */
-export function thresholdCents(tier, currencyCode, rate) {
-  const pinned = tier.thresholds && tier.thresholds[currencyCode];
-  const major = pinned != null ? Number(pinned) : Number(tier.threshold) * Number(rate || 1);
+const byThreshold = (a, b) => Number(a.threshold) - Number(b.threshold);
+
+/** Money in the cart's currency, minor units: pinned amount wins, else base × rate. */
+export function moneyCents(base, pinnedMap, currencyCode, rate) {
+  const pinned = pinnedMap && pinnedMap[currencyCode];
+  const major = pinned != null ? Number(pinned) : Number(base) * Number(rate || 1);
   return Math.round(major * 100);
 }
 
-/**
- * Qualifying subtotal in minor units: every line EXCEPT Ribbon gift lines,
- * priced before discounts. Lines: [{ cents, isGift }].
- */
-export function qualifyingCents(lines) {
-  let total = 0;
-  for (const l of lines) if (!l.isGift) total += l.cents;
-  return total;
+/** Threshold for a tier in the cart's unit: minor units (subtotal) or item count (quantity). */
+export function thresholdValue(config, tier, currencyCode, rate) {
+  if (config.progress === "quantity") return Number(tier.threshold);
+  return moneyCents(tier.threshold, tier.thresholds, currencyCode, rate);
+}
+/** @deprecated kept for callers/tests written before quantity progress existed. */
+export function thresholdCents(tier, currencyCode, rate) {
+  return moneyCents(tier.threshold, tier.thresholds, currencyCode, rate);
 }
 
-/** Returns the tiers the cart has unlocked, in config order. */
-export function unlockedTiers(config, subtotalCents, currencyCode, rate) {
+/** Progress of the cart: every line EXCEPT Ribbon gift lines, priced before discounts. */
+export function progressValue(config, lines) {
+  let total = 0;
+  for (const l of lines) if (!l.isGift) total += config.progress === "quantity" ? l.quantity : l.cents;
+  return total;
+}
+/** @deprecated subtotal-only helper, see progressValue. */
+export function qualifyingCents(lines) {
+  return progressValue({}, lines);
+}
+
+/**
+ * Who may get the offer. ctx = { loggedIn, hasTag, country, inWindow } from the
+ * function input (or Liquid on the storefront). Unknown facts never exclude.
+ */
+export function isEligible(config, ctx = {}) {
+  if (ctx.inWindow === false) return false;
+  const e = config.eligibility || {};
+  if (e.loggedIn && !ctx.loggedIn) return false;
+  if (Array.isArray(e.tags) && e.tags.length && !ctx.hasTag) return false;
+  const codes = (e.countries && e.countries.codes) || [];
+  if (codes.length && ctx.country) {
+    const listed = codes.includes(ctx.country);
+    if ((e.countries.mode === "exclude") === listed) return false;
+  }
+  return true;
+}
+
+/** Unlocked tiers, sorted by threshold. */
+export function unlockedTiers(config, progress, currencyCode, rate, ctx) {
   if (!config || config.enabled === false || !Array.isArray(config.tiers)) return [];
-  return config.tiers.filter(
-    (t) => subtotalCents >= thresholdCents(t, currencyCode, rate),
-  );
+  if (!isEligible(config, ctx)) return [];
+  return config.tiers
+    .filter((t) => progress >= thresholdValue(config, t, currencyCode, rate))
+    .sort(byThreshold);
+}
+
+/** Gift tiers whose gift may be free (all unlocked, or only the highest). */
+export function giftTiers(config, unlocked) {
+  const gifts = unlocked.filter((t) => t.reward && t.reward.type === "gift");
+  return config.highestGiftOnly && gifts.length ? [gifts[gifts.length - 1]] : gifts;
 }
 
 /**
  * Which gift lines may be free. Lines: [{ id, quantity, giftTier, variantId }].
- * Rules:
- *  - the tier must be unlocked and be a gift tier,
- *  - the line's variant must match that tier's configured variant,
- *  - at most ONE unit per tier (first matching line wins).
- * Returns [{ lineId, quantity: 1, tier }].
+ * The tier must be an entitled gift tier, the variant must match, and at most
+ * ONE unit per tier is free (first matching line wins).
  */
 export function entitledGiftLines(config, lines, unlocked) {
-  const byId = new Map(unlocked.map((t) => [t.id, t]));
+  const byId = new Map(giftTiers(config, unlocked).map((t) => [t.id, t]));
   const used = new Set();
   const out = [];
   for (const line of lines) {
     if (!line.giftTier) continue;
     const tier = byId.get(line.giftTier);
     if (!tier || used.has(tier.id)) continue;
-    if (!tier.reward || tier.reward.type !== "gift") continue;
     if (tier.reward.variantId !== line.variantId) continue;
     used.add(tier.id);
     out.push({ lineId: line.id, quantity: 1, tier });
@@ -67,9 +101,23 @@ export function entitledGiftLines(config, lines, unlocked) {
   return out;
 }
 
-/** True when any unlocked tier grants free shipping. */
+/** The highest unlocked tier of a reward type (only one shipping / order discount applies). */
+export function bestTier(unlocked, type) {
+  const t = unlocked.filter((x) => x.reward && x.reward.type === type);
+  return t.length ? t[t.length - 1] : null;
+}
+
+/** True when any unlocked tier grants a shipping discount. */
 export function freeShippingUnlocked(unlocked) {
-  return unlocked.some((t) => t.reward && t.reward.type === "free_shipping");
+  return Boolean(bestTier(unlocked, "free_shipping"));
+}
+
+/** Function-API value for a shipping/order reward: { percentage } or { fixedAmount }. */
+export function rewardValue(reward, currencyCode, rate) {
+  if (reward.valueType === "fixed") {
+    return { fixedAmount: { amount: (moneyCents(reward.value, reward.values, currencyCode, rate) / 100).toFixed(2) } };
+  }
+  return { percentage: { value: reward.value != null ? Number(reward.value) : 100 } };
 }
 
 /**
@@ -109,13 +157,26 @@ export function normalizeFunctionLines(cartLines) {
   }));
 }
 
+/** Eligibility facts from a Function-API input (all optional). */
+export function functionContext(input) {
+  const buyer = input.cart && input.cart.buyerIdentity;
+  const win = input.shop && input.shop.localTime && input.shop.localTime.dateTimeBetween;
+  return {
+    loggedIn: Boolean(buyer && buyer.isAuthenticated),
+    hasTag: Boolean(buyer && buyer.customer && buyer.customer.hasAnyTag),
+    country: (input.localization && input.localization.country && input.localization.country.isoCode) || null,
+    inWindow: win === undefined ? undefined : Boolean(win),
+  };
+}
+
 /** One call that evaluates a Function-API cart input. */
 export function evaluate(input) {
   const config = parseConfig(input.discount?.metafield?.jsonValue ?? input.config);
   if (!config) return { config: null, lines: [], unlocked: [], entitled: [] };
   const lines = normalizeFunctionLines(input.cart.lines);
   const currency = input.cart.cost.subtotalAmount.currencyCode;
-  const unlocked = unlockedTiers(config, qualifyingCents(lines), currency, input.presentmentCurrencyRate);
-  const entitled = entitledGiftLines(config, lines, unlocked);
-  return { config, lines, unlocked, entitled };
+  const rate = input.presentmentCurrencyRate;
+  const unlocked = unlockedTiers(config, progressValue(config, lines), currency, rate, functionContext(input));
+  const entitled = config.widgetOnly ? [] : entitledGiftLines(config, lines, unlocked);
+  return { config, lines, unlocked, entitled, currency, rate };
 }

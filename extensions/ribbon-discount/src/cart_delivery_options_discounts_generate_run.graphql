@@ -1,11 +1,15 @@
-query DeliveryInput {
+# Variables come from the discount metafield $app:ribbon/vars (see shopify.extension.toml).
+query DeliveryInput($tags: [String!]! = [], $start: DateTimeWithoutTimezone! = "2000-01-01T00:00:00", $end: DateTimeWithoutTimezone! = "2100-01-01T00:00:00") {
   presentmentCurrencyRate
   discount {
     discountClasses
     metafield(namespace: "$app:ribbon", key: "config") { jsonValue }
   }
+  localization { country { isoCode } }
+  shop { localTime { dateTimeBetween(startDateTime: $start, endDateTime: $end) } }
   cart {
     cost { subtotalAmount { amount currencyCode } }
+    buyerIdentity { isAuthenticated customer { hasAnyTag(tags: $tags) } }
     lines {
       id
       quantity

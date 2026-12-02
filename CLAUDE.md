@@ -12,12 +12,13 @@ Read `docs/GUIDE.md` (architecture, rules contract, cutover) and `docs/ROADMAP.m
 ## Status
 - Engine (M0), app shell (M1 code) and admin UI (M2) done; see `docs/ROADMAP.md`. Next: link + deploy (`docs/DEPLOY.md`), theme QA (M3).
 - One app for every store in the owner's Shopify Plus org; hosted on Railway (Dockerfile) with Postgres.
-- Layout: `app/` (React Router + Polaris web components, `.jsx` for our routes), `app/services/` (pure modules are tested,
-  `*.server.js` touch Prisma/Admin API), `extensions/` (functions), `theme/` (hand-installed snippet + script), `prisma/`.
+- Layout: `app/routes` (Offers home, offer editor `app.offers.$id`, Analytics, Help), `app/components` (editor sections, format),
+  `app/services` (pure modules are tested; `*.server.js` touch Prisma/Admin API), `extensions/` (functions), `theme/`, `prisma/`.
+- Offers: many per shop, exactly one ACTIVE (published). Kite-parity options are documented in GUIDE §4.
 
 ## Tests
 ```bash
-npm test          # all 30: functions/rules/guard (15), ribbon.js (8), order parser + backfill + campaign form (7)
+npm test          # functions/rules/guard/options, ribbon.js incl. preview mode, order parser, offer settings
 npm run build     # app compiles
 ```
 Analytics SQL has no unit test (needs Postgres); verify against a local Postgres when changing it.
@@ -26,10 +27,11 @@ Analytics SQL has no unit test (needs Postgres); verify against a local Postgres
 - **Pricing lives only in the discount function.** `theme/assets/ribbon.js` is UX; if it fails nobody gets a free product.
 - **`extensions/ribbon-discount/src/rules.js` is the contract.** `ribbon.js` mirrors it by hand — change both together,
   keep tests for the same cases on both sides. The guard imports rules.js via relative path (esbuild bundles it).
-- Qualifying subtotal = non-gift lines, **before discounts**, in cart currency. Gift line = `_ribbon_gift=<tierId>` property;
+- Progress = non-gift lines (subtotal **before discounts**, or item quantity), in cart currency. Gift line = `_ribbon_gift=<tierId>` property;
   free only if tier unlocked, variant matches, 1 unit, first line per tier.
 - Threshold in cart currency = `thresholds[CUR]` if pinned, else `threshold × presentmentCurrencyRate`, rounded to minor units.
 - Broken/missing/`enabled:false`/`version≠1` config ⇒ do nothing (never throw in a function).
+- Eligibility/schedule reach functions via **input variables** (`$app:ribbon/vars` on the discount and the validation).
 - Guard only enforces at `CHECKOUT_*` steps, never on cart edits.
 - No storefront → app-server calls. Theme reads `shop.metafields.ribbon.config`; functions read `$app:ribbon/config`.
   All three metafields are written in one atomic `metafieldsSet` (`app/services/config.server.js`).
@@ -39,8 +41,11 @@ Analytics SQL has no unit test (needs Postgres); verify against a local Postgres
 
 ## Conventions
 - Plain JS (ESM); no runtime deps beyond the Shopify template. `ribbon.js` is ES5-ish, zero deps.
-- Admin forms: named Polaris fields read via FormData (React 18 doesn't fire `onChange` on custom elements).
+- Admin UI: **Polaris React** + App Bridge (`NavMenu`, `TitleBar`, `SaveBar`, toasts), same patterns and spacing as the owner's
+  `~/Desktop/Shopify/magyx-cart-drawer` app (editor: 240px nav column, Section/Group blocks, fixed live preview on the right).
+  Not Polaris web components.
+- The editor preview runs the real `theme/assets/ribbon.js` + `ribbon.css` in preview mode — style changes go in those files.
 - Everything is per shop (`shop` column / per-shop metafields). Never hardcode a store, currency or time zone.
 - Money in tests/engine = integer minor units (cents/öre). Thresholds in each shop's base currency; analytics stored in shop currency.
 - Function API target/field names follow late-2025 docs — reconcile with `shopify app generate extension` output (GUIDE §7).
-- Keep it small: GUIDE §2 lists what's deliberately out of v1. Don't add those without asking.
+- Scope = Kite parity for the goal-based progress bar (owner asked for every option); not other Kite offer types.

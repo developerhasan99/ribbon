@@ -6,7 +6,7 @@ embedded = true
 
 [access_scopes]
 # read_all_orders: backfill older than 60 days.
-scopes = "write_discounts,read_orders,read_all_orders,read_products,write_validations,read_locales"
+scopes = "write_discounts,read_orders,read_all_orders,read_products,write_validations,read_locales,read_themes"
 use_legacy_install_flow = false
 
 [auth]

@@ -5,12 +5,15 @@ Three edits, all in a **duplicated** theme first.
 ## 1. Add the files
 - `snippets/ribbon-progress.liquid`
 - `assets/ribbon.js`
+- `assets/ribbon.css`
 
 ## 2. Render the bar
-In the cart drawer template **and** the cart page template, above the line items:
+Above the line items, with where it is (the active offer's Placement decides where it actually shows):
 
 ```liquid
-{% render 'ribbon-progress' %}
+{% render 'ribbon-progress', location: 'drawer' %}   {%- comment -%} cart drawer / side cart {%- endcomment -%}
+{% render 'ribbon-progress', location: 'page' %}     {%- comment -%} cart page {%- endcomment -%}
+{% render 'ribbon-progress', location: 'product' %}  {%- comment -%} product page (optional) {%- endcomment -%}
 ```
 
 If the drawer is re-rendered via the Section Rendering API, the `<div data-ribbon-bar>` comes back empty —

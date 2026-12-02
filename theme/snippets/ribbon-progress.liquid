@@ -1,41 +1,28 @@
 {%- comment -%}
-  Ribbon progress bar.
-  Render inside your cart drawer AND cart page, e.g. above the line items:
-    {% render 'ribbon-progress' %}
-  Config comes from the shop metafield ribbon.config (written by the Ribbon admin).
-  If the metafield is missing/disabled, this renders nothing and ribbon.js is inert.
+  Ribbon progress bar. Render it where the bar should appear, with its location:
+    {% render 'ribbon-progress', location: 'drawer' %}   side cart / cart drawer
+    {% render 'ribbon-progress', location: 'page' %}     cart page
+    {% render 'ribbon-progress', location: 'product' %}  product page
+  The active offer (Ribbon admin → Offers) decides where it is actually shown,
+  who is eligible, and how it looks. No active offer → renders nothing.
 {%- endcomment -%}
 {%- assign ribbon_config = shop.metafields.ribbon.config.value -%}
 {%- if ribbon_config and ribbon_config.enabled -%}
-  <div class="ribbon" data-ribbon-bar aria-live="polite"></div>
+  <div class="ribbon" data-ribbon-bar data-ribbon-location="{{ location | default: 'page' }}" aria-live="polite"></div>
 
-  {%- comment -%}
-    `render` scopes variables, so these tags repeat if the snippet is rendered twice
-    (drawer + page). That's safe: ribbon.js boots once and reads the first copy.
-  {%- endcomment -%}
+  {%- comment -%} Repeats if rendered twice (render scopes variables); ribbon.js boots once. {%- endcomment -%}
     <script type="application/json" id="ribbon-config">{{ ribbon_config | json }}</script>
     <script type="application/json" id="ribbon-cart">{{ cart | json }}</script>
     <script>
-      window.RibbonContext = {
+      window.RibbonContext = window.RibbonContext || {
         locale: {{ request.locale.iso_code | json }},
         currency: {{ cart.currency.iso_code | json }},
+        country: {{ localization.country.iso_code | json }},
         rate: (window.Shopify && Shopify.currency && Number(Shopify.currency.rate)) || 1,
+        customer: {% if customer %}{ loggedIn: true, tags: {{ customer.tags | json }} }{% else %}{ loggedIn: false, tags: [] }{% endif %},
         routes: { root: {{ routes.root_url | json }} }
       };
     </script>
+    {{ 'ribbon.css' | asset_url | stylesheet_tag }}
     <script src="{{ 'ribbon.js' | asset_url }}" defer></script>
-
-  <style>
-    .ribbon { padding: 20px 0 16px; border-bottom: 1px solid rgba(0,0,0,.08); }
-    .ribbon__track { position: relative; height: 6px; background: #e5e5e5; border-radius: 3px; }
-    .ribbon__fill { position: absolute; inset: 0 auto 0 0; background: #111; border-radius: 3px; transition: width .35s ease; }
-    .ribbon__steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: -17px; }
-    .ribbon__step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; font-size: 14px; line-height: 1.35; padding: 0 4px; }
-    .ribbon__dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #111; background: #fff; display: grid; place-items: center; }
-    .ribbon__step.is-done .ribbon__dot::after { content: ""; width: 10px; height: 6px; border: solid #111; border-width: 0 0 2.5px 2.5px; transform: translateY(-2px) rotate(-45deg); }
-    .ribbon__step:not(.is-done) .ribbon__dot { border-color: #bbb; }
-    .ribbon__add { margin-top: 2px; padding: 6px 12px; font: inherit; font-size: 13px; border: 1px solid #111; border-radius: 4px; background: #fff; cursor: pointer; }
-    .ribbon__add[disabled] { opacity: .5; cursor: default; }
-    .ribbon__remaining { text-align: center; font-size: 14px; margin: 0 0 14px; }
-  </style>
 {%- endif -%}

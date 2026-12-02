@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false, config = CONFIG } = {}) {
+function boot(items, { soldOut = false, config = CONFIG, context = {} } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -43,7 +43,7 @@ function boot(items, { soldOut = false, config = CONFIG } = {}) {
     querySelectorAll: () => bars,
     dispatchEvent: (e) => events.push(e),
   };
-  const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" } } };
+  const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" }, ...context } };
   vm.runInNewContext(SRC, { window, document, fetch, console, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, Intl, Promise });
   return { Ribbon: window.Ribbon, get cart() { return cart; }, calls, bars, events };
 }
@@ -110,4 +110,61 @@ test("manual mode still removes gifts that are no longer earned", async () => {
   const h = boot([product(40000), gift("g1", "t1")], { config: { ...CONFIG, autoAdd: false } });
   await settle(h);
   assert.equal(h.cart.items.length, 1);
+});
+
+const giftsOf = (h) => h.cart.items.filter((i) => i.properties._ribbon_gift).map((i) => i.properties._ribbon_gift);
+
+test("quantity progress: gifts unlock by item count", async () => {
+  const cfg = { ...CONFIG, progress: "quantity", tiers: [{ id: "q", threshold: 3, reward: CONFIG.tiers[0].reward, label: { da: "Køb {amount} stk" } }] };
+  const two = { ...product(1000), quantity: 2 };
+  const h = boot([two], { config: cfg });
+  await settle(h);
+  assert.deepEqual(giftsOf(h), []);
+  assert.match(h.bars[0].innerHTML, /Køb 3 stk/);
+  const h3 = boot([{ ...two, quantity: 3 }], { config: cfg });
+  await settle(h3);
+  assert.deepEqual(giftsOf(h3), ["q"]);
+});
+
+test("highest gift only: only the top unlocked gift is added", async () => {
+  const h = boot([product(50000)], { config: { ...CONFIG, highestGiftOnly: true } });
+  await settle(h);
+  assert.deepEqual(giftsOf(h), ["t3"]);
+});
+
+test("ineligible customer: no gift, bar hidden", async () => {
+  const h = boot([product(50000)], { config: { ...CONFIG, eligibility: { loggedIn: true } }, context: { customer: { loggedIn: false } } });
+  await settle(h);
+  assert.deepEqual(giftsOf(h), []);
+  assert.equal(h.bars[0].innerHTML, "");
+  const vip = boot([product(50000)], { config: { ...CONFIG, eligibility: { tags: ["VIP"] } }, context: { customer: { loggedIn: true, tags: ["vip"] } } });
+  await settle(vip);
+  assert.deepEqual(giftsOf(vip), ["t1", "t3"]);
+});
+
+test("schedule: before start nothing happens", async () => {
+  const h = boot([product(50000)], { config: { ...CONFIG, startsAt: new Date(Date.now() + 864e5).toISOString() } });
+  await settle(h);
+  assert.deepEqual(giftsOf(h), []);
+});
+
+test("Kite placeholders render like Kite", async () => {
+  const cfg = { ...CONFIG, tiers: [{ ...CONFIG.tiers[1], label: { da: "Køb for {{MIN_AMOUNT}} {{CURRENCY}} og få gratis fragt" } }] };
+  const h = boot([product(10000)], { config: cfg });
+  await settle(h);
+  assert.match(h.bars[0].innerHTML, /Køb for 485 kr og få gratis fragt/);
+});
+
+test("preview mode (admin editor): renders posted config, never calls the cart API", () => {
+  const calls = [];
+  const bars = [{ innerHTML: "", getAttribute: () => "drawer", setAttribute() {} }];
+  let onMessage;
+  const window = { RibbonContext: { preview: true, locale: "sv", currency: "SEK", rate: 1 }, addEventListener: (t, f) => { if (t === "message") onMessage = f; } };
+  const document = { getElementById: () => null, querySelectorAll: () => bars, addEventListener() {}, dispatchEvent() {} };
+  vm.runInNewContext(SRC, { window, document, fetch: (u) => { calls.push(u); throw new Error("no network in preview"); }, console, Intl, Promise, Date });
+  const config = { ...CONFIG, design: { barFill: "#ff0000" }, tiers: [{ ...CONFIG.tiers[0], label: { sv: "Köp för {amount}" } }] };
+  onMessage({ data: { type: "ribbon:preview", config, cart: { currency: "SEK", items: [{ key: "p", quantity: 1, original_line_price: 50000, properties: {} }] } } });
+  assert.match(bars[0].innerHTML, /Köp för 444\skr/);
+  assert.match(bars[0].innerHTML, /width:100\.00%/);
+  assert.equal(calls.length, 0);
 });

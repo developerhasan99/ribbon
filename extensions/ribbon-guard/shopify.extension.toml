@@ -15,6 +15,11 @@ type = "function"
   input_query = "src/cart_validations_generate_run.graphql"
   export = "cart-validations-generate-run"
 
+  # Tags + schedule window for eligibility, written by the app on publish.
+  [extensions.input.variables]
+  namespace = "$app:ribbon"
+  key = "vars"
+
   [extensions.build]
   command = ""
   path = "dist/function.wasm"

@@ -1,9 +1,15 @@
-query GuardInput {
+# Variables come from the validation metafield $app:ribbon/vars (see shopify.extension.toml).
+query GuardInput($tags: [String!]! = [], $start: DateTimeWithoutTimezone! = "2000-01-01T00:00:00", $end: DateTimeWithoutTimezone! = "2100-01-01T00:00:00") {
   presentmentCurrencyRate
   buyerJourney { step }
-  shop { metafield(namespace: "$app:ribbon", key: "config") { jsonValue } }
+  shop {
+    metafield(namespace: "$app:ribbon", key: "config") { jsonValue }
+    localTime { dateTimeBetween(startDateTime: $start, endDateTime: $end) }
+  }
+  localization { country { isoCode } }
   cart {
     cost { subtotalAmount { amount currencyCode } }
+    buyerIdentity { isAuthenticated customer { hasAnyTag(tags: $tags) } }
     lines {
       id
       quantity

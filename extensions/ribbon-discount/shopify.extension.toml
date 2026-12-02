@@ -20,6 +20,11 @@ description = "Makes Ribbon gift lines free and grants free shipping when cart t
   input_query = "src/cart_delivery_options_discounts_generate_run.graphql"
   export = "cart-delivery-options-discounts-generate-run"
 
+  # Tags + schedule window for eligibility, written by the app on publish.
+  [extensions.input.variables]
+  namespace = "$app:ribbon"
+  key = "vars"
+
   [extensions.build]
   command = ""
   path = "dist/function.wasm"

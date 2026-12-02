@@ -27,6 +27,15 @@ Target: **live in ~2 weeks** with one developer. Each milestone ends with someth
 - [x] **Backfill**: bulk operation → JSONL → OrderStat (skips existing rows), started from the Analytics page.
 **Done when:** a non-dev can change a threshold and see it on the storefront after refresh; dashboard shows Kite-era history.
 
+## M2.5 — Redesign + Kite parity ✅ (2 Dec 2026)
+- [x] Admin rebuilt in Polaris React following magyx-cart-drawer: Offers list (stats, theme status, bulk actions),
+      offer editor (nav, live preview with the real ribbon.js, save bar), Analytics (date ranges, tooltips, chart,
+      goal table, segments), Help & Support (setup guide with copyable code)
+- [x] Every Kite "TryScent Days" option: progress subtotal/quantity, before/after discount, gift / shipping % or fixed /
+      order % or fixed goals, per-currency amounts, translations, heading, placement, design, combinations, schedule,
+      eligibility (tags, logged in, countries), auto-add, highest gift only, widget only
+- [ ] Product subtotal/quantity progress (collection-scoped) — Kite has it, TryScent doesn't use it
+
 ## M3 — Theme integration & QA (day 6–8)
 - [ ] Follow `theme/INSTALL.md` on a duplicated theme (drawer + cart page, hide controls on gift lines, call `Ribbon.sync()`)
 - [ ] Remove Kite embed/blocks in that theme copy only

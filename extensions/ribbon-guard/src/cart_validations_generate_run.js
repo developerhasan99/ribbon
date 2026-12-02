@@ -14,7 +14,8 @@ export function cartValidationsGenerateRun(input) {
     ...input,
     config: input.shop?.metafield?.jsonValue,
   });
-  if (!config) return { operations: [] };
+  // Widget-only offers charge gifts on purpose; nothing to guard.
+  if (!config || config.widgetOnly) return { operations: [] };
   if (unentitledGiftUnits(lines, entitled) === 0) return { operations: [] };
 
   return {

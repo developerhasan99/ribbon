@@ -1,28 +1,44 @@
-import { evaluate } from "./rules.js";
+import { bestTier, evaluate, rewardValue } from "./rules.js";
 
-// Enum string values from the Function API schema. After scaffolding you can
-// import them from "../generated/api" instead; the values are identical.
+// Enum string values from the Function API schema (identical to ../generated/api).
 const PRODUCT = "PRODUCT";
-const SELECT_ALL = "ALL";
+const ORDER = "ORDER";
+const ALL = "ALL";
+const FIRST = "FIRST";
 
 export function cartLinesDiscountsGenerateRun(input) {
-  if (!input.discount.discountClasses.includes(PRODUCT)) return { operations: [] };
+  const classes = input.discount.discountClasses;
+  const { config, entitled, unlocked, lines, currency, rate } = evaluate(input);
+  if (!config || config.widgetOnly) return { operations: [] };
+  const operations = [];
 
-  const { entitled } = evaluate(input);
-  if (entitled.length === 0) return { operations: [] };
-
-  return {
-    operations: [
-      {
-        productDiscountsAdd: {
-          selectionStrategy: SELECT_ALL,
-          candidates: entitled.map((e) => ({
-            message: e.tier.message || "Gratis gåva",
-            targets: [{ cartLine: { id: e.lineId, quantity: e.quantity } }],
-            value: { percentage: { value: 100 } },
-          })),
-        },
+  if (classes.includes(PRODUCT) && entitled.length) {
+    operations.push({
+      productDiscountsAdd: {
+        selectionStrategy: ALL,
+        candidates: entitled.map((e) => ({
+          message: e.tier.message || "Gratis gåva",
+          targets: [{ cartLine: { id: e.lineId, quantity: e.quantity } }],
+          value: { percentage: { value: 100 } },
+        })),
       },
-    ],
-  };
+    });
+  }
+
+  const order = bestTier(unlocked, "order_discount");
+  if (classes.includes(ORDER) && order) {
+    operations.push({
+      orderDiscountsAdd: {
+        selectionStrategy: FIRST,
+        candidates: [{
+          message: order.message || "Rabatt",
+          // Gifts are already free; never let them inflate the order discount.
+          targets: [{ orderSubtotal: { excludedCartLineIds: lines.filter((l) => l.isGift).map((l) => l.id) } }],
+          value: rewardValue(order.reward, currency, rate),
+        }],
+      },
+    });
+  }
+
+  return { operations };
 }

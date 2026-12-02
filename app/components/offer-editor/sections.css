@@ -1,0 +1,18 @@
+/* The color swatch sits in the TextField suffix; Polaris's default suffix
+   margins leave it floating away from the field edge. */
+.ribbon-color-field .Polaris-TextField__Suffix {
+  margin-left: var(--p-space-300);
+  margin-right: var(--p-space-100);
+}
+/* Goal header: the whole left side toggles the goal open/closed. */
+.ribbon-goal-toggle {
+  all: unset;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+.ribbon-goal-toggle:focus-visible {
+  outline: var(--p-border-width-050) solid var(--p-color-border-focus);
+  outline-offset: var(--p-space-100);
+  border-radius: var(--p-border-radius-200);
+}

@@ -1,6 +1,6 @@
 /*!
  * Ribbon — cart progress bar + automatic free gifts.
- * No dependencies. Exposes window.Ribbon = { sync, render, plan }.
+ * No dependencies. Exposes window.Ribbon = { sync, render, plan, addGift }.
  *
  * Contract with the theme (see theme/INSTALL.md):
  *   - After ANY cart change the theme makes, call:  window.Ribbon.sync()
@@ -12,10 +12,13 @@
  * product they didn't earn.
  *
  * Rule logic mirrors extensions/ribbon-discount/src/rules.js — keep in sync.
+ *
+ * Preview mode (admin editor): RibbonContext.preview = true → no network;
+ * the editor posts { type: "ribbon:preview", config, cart } and we just render.
  */
 (function () {
   "use strict";
-  if (window.Ribbon) return; // snippet may be rendered twice (drawer + page)
+  if (window.Ribbon) return; // snippet may be rendered more than once
 
   var GIFT_ATTR = "_ribbon_gift";
   var ctx = window.RibbonContext || {};
@@ -27,49 +30,86 @@
     if (!el) return null;
     try { return JSON.parse(el.textContent); } catch (e) { return null; }
   }
+  function valid(c) { return c && c.version === 1 && c.enabled !== false && Array.isArray(c.tiers); }
 
   var config = readJSON("ribbon-config");
-  if (!config || config.version !== 1 || config.enabled === false || !Array.isArray(config.tiers)) {
-    window.Ribbon = { sync: function () { return Promise.resolve(); }, render: function () {}, plan: function () { return null; } };
+  if (!ctx.preview && !valid(config)) {
+    window.Ribbon = { sync: function () { return Promise.resolve(); }, render: function () {}, plan: function () { return null; }, addGift: function () { return Promise.resolve(); } };
     return;
   }
 
   // ---- rule engine (mirror of rules.js) ----------------------------------
-  function thresholdCents(tier, currency, rate) {
-    var pinned = tier.thresholds && tier.thresholds[currency];
-    var major = pinned != null ? Number(pinned) : Number(tier.threshold) * Number(rate || 1);
+  function isQty() { return config.progress === "quantity"; }
+  function moneyCents(base, pinned, currency, rate) {
+    var p = pinned && pinned[currency];
+    var major = p != null ? Number(p) : Number(base) * Number(rate || 1);
     return Math.round(major * 100);
+  }
+  function thresholdValue(tier, currency, rate) {
+    return isQty() ? Number(tier.threshold) : moneyCents(tier.threshold, tier.thresholds, currency, rate);
   }
   function numericId(gid) { return Number(String(gid || "").split("/").pop()); }
   function giftTierOf(item) { return (item.properties && item.properties[GIFT_ATTR]) || null; }
+  function sortedTiers() {
+    return config.tiers.slice().sort(function (a, b) { return Number(a.threshold) - Number(b.threshold); });
+  }
 
-  function qualifyingCents(cart) {
+  /** Progress: non-gift lines. Subtotal "before" = original price, "after" = after line discounts. */
+  function progress(cart) {
     var t = 0;
-    cart.items.forEach(function (i) { if (!giftTierOf(i)) t += i.original_line_price; });
+    cart.items.forEach(function (i) {
+      if (giftTierOf(i)) return;
+      if (isQty()) t += i.quantity;
+      else t += config.basis === "after" ? (i.final_line_price != null ? i.final_line_price : i.original_line_price) : i.original_line_price;
+    });
     return t;
   }
 
   function currencyOf(cart) { return cart.currency || ctx.currency; }
 
+  function eligible() {
+    var now = Date.now();
+    if (config.startsAt && now < Date.parse(config.startsAt)) return false;
+    if (config.endsAt && now >= Date.parse(config.endsAt)) return false;
+    var e = config.eligibility || {};
+    var customer = ctx.customer || {};
+    if (e.loggedIn && !customer.loggedIn) return false;
+    if (e.tags && e.tags.length) {
+      var mine = (customer.tags || []).map(function (x) { return String(x).toLowerCase(); });
+      var hit = e.tags.some(function (x) { return mine.indexOf(String(x).toLowerCase()) >= 0; });
+      if (!hit) return false;
+    }
+    var codes = (e.countries && e.countries.codes) || [];
+    if (codes.length && ctx.country) {
+      var listed = codes.indexOf(ctx.country) >= 0;
+      if ((e.countries.mode === "exclude") === listed) return false;
+    }
+    return true;
+  }
+
   function unlocked(cart) {
-    var cur = currencyOf(cart), sub = qualifyingCents(cart);
-    return config.tiers.filter(function (t) { return sub >= thresholdCents(t, cur, ctx.rate); });
+    if (!eligible()) return [];
+    var cur = currencyOf(cart), p = progress(cart);
+    return sortedTiers().filter(function (t) { return p >= thresholdValue(t, cur, ctx.rate); });
+  }
+
+  function giftTiers(list) {
+    var g = list.filter(function (t) { return t.reward && t.reward.type === "gift"; });
+    return config.highestGiftOnly && g.length ? [g[g.length - 1]] : g;
   }
 
   /** Compute the cart changes needed. Pure: returns { updates, adds }. */
   function plan(cart) {
     var open = {};
-    unlocked(cart).forEach(function (t) {
-      if (t.reward && t.reward.type === "gift" && !unavailable[t.id]) open[t.id] = t;
-    });
+    giftTiers(unlocked(cart)).forEach(function (t) { if (!unavailable[t.id]) open[t.id] = t; });
     var seen = {}, updates = {}, adds = [], hasUpdates = false;
 
     cart.items.forEach(function (item) {
       var tierId = giftTierOf(item);
       if (!tierId) return;
       var tier = open[tierId];
-      var valid = tier && !seen[tierId] && item.variant_id === numericId(tier.reward.variantId);
-      if (!valid) { updates[item.key] = 0; hasUpdates = true; return; }
+      var ok = tier && !seen[tierId] && item.variant_id === numericId(tier.reward.variantId);
+      if (!ok) { updates[item.key] = 0; hasUpdates = true; return; }
       seen[tierId] = true;
       if (item.quantity !== 1) { updates[item.key] = 1; hasUpdates = true; }
     });
@@ -97,9 +137,10 @@
   }
 
   var unavailable = {}; // tier ids whose gift can't be added (sold out) — per page view
-  var running = null, queued = false;
+  var running = null, queued = false, lastCart = null;
 
   function sync(cartArg) {
+    if (ctx.preview) { render(cartArg || lastCart); return Promise.resolve(lastCart); }
     if (running) { queued = true; return running; }
     running = doSync(cartArg)
       .catch(function (e) { if (window.console) console.warn(e); })
@@ -113,7 +154,7 @@
   /** Manual mode: add the gift for one unlocked tier, then reconcile. */
   function addGift(tierId) {
     var tier = config.tiers.filter(function (t) { return t.id === tierId; })[0];
-    if (!tier || !tier.reward || tier.reward.type !== "gift") return Promise.resolve();
+    if (!tier || !tier.reward || tier.reward.type !== "gift" || ctx.preview) return Promise.resolve();
     var p = {}; p[GIFT_ATTR] = tierId;
     return api("cart/add.js", { items: [{ id: numericId(tier.reward.variantId), quantity: 1, properties: p }] })
       .catch(function (e) { if (e.status === 422) unavailable[tierId] = true; else throw e; })
@@ -168,6 +209,15 @@
       }).format(cents / 100);
     } catch (e) { return (cents / 100).toFixed(2) + " " + currency; }
   }
+  /** {amount} = formatted amount; Kite-style {{MIN_AMOUNT}} / {{CURRENCY}} also work. */
+  function fill(text, value, currency) {
+    var amount = isQty() ? String(value) : money(value, currency);
+    var bare = isQty() ? String(value) : String(Math.round(value) % 100 ? (value / 100).toFixed(2) : value / 100);
+    return String(text)
+      .replace(/\{\{\s*MIN_AMOUNT\s*\}\}/g, bare)
+      .replace(/\{\{\s*CURRENCY\s*\}\}/g, isQty() ? "" : currency === "SEK" || currency === "DKK" || currency === "NOK" ? "kr" : currency)
+      .replace(/\{amount\}/g, amount);
+  }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -175,54 +225,92 @@
   }
 
   /** Fill %: dots sit at column centres; interpolate between neighbours. */
-  function fillPercent(sub, ths) {
+  function fillPercent(p, ths) {
     var n = ths.length, prevT = 0, prevX = 0;
     for (var i = 0; i < n; i++) {
       var x = ((i + 0.5) / n) * 100;
-      if (sub < ths[i]) {
+      if (p < ths[i]) {
         var span = ths[i] - prevT;
-        return prevX + (span > 0 ? ((sub - prevT) / span) * (x - prevX) : 0);
+        return prevX + (span > 0 ? ((p - prevT) / span) * (x - prevX) : 0);
       }
       prevT = ths[i]; prevX = x;
     }
     return 100;
   }
 
+  var SIZES = { small: "13px", medium: "15px", large: "17px" };
+  function styleVars() {
+    var d = config.design || {};
+    var v = {
+      "--ribbon-fill": d.barFill, "--ribbon-empty": d.barEmpty, "--ribbon-text": d.text,
+      "--ribbon-icon": d.icon, "--ribbon-bg": d.background, "--ribbon-border": d.border,
+      "--ribbon-size": SIZES[d.textSize] || d.textSize,
+      "--ribbon-py": d.spacingY != null ? d.spacingY + "px" : null,
+      "--ribbon-px": d.paddingX != null ? d.paddingX + "px" : null,
+      "--ribbon-radius": d.radius != null ? d.radius + "px" : null,
+    };
+    return Object.keys(v).filter(function (k) { return v[k] != null && v[k] !== ""; })
+      .map(function (k) { return k + ":" + esc(v[k]); }).join(";");
+  }
+
+  var LOCATION_FLAG = { page: "cartPage", drawer: "sideCart", product: "productPage" };
+  function shownAt(node) {
+    var d = config.display;
+    var flag = LOCATION_FLAG[node.getAttribute && node.getAttribute("data-ribbon-location")];
+    return !d || !flag || d[flag] !== false;
+  }
+
   function render(cart) {
+    if (cart) lastCart = cart;
+    cart = lastCart;
     var nodes = document.querySelectorAll("[data-ribbon-bar]");
-    if (!nodes.length || !cart) return;
-    var cur = currencyOf(cart), sub = qualifyingCents(cart);
-    var ths = config.tiers.map(function (tier) { return thresholdCents(tier, cur, ctx.rate); });
+    if (!nodes.length || !cart || !valid(config)) {
+      for (var z = 0; z < nodes.length; z++) nodes[z].innerHTML = "";
+      return;
+    }
+    var show = eligible();
+    var cur = currencyOf(cart), p = progress(cart);
+    var tiers = sortedTiers();
+    var ths = tiers.map(function (tier) { return thresholdValue(tier, cur, ctx.rate); });
     var next = -1;
-    for (var i = 0; i < ths.length; i++) if (sub < ths[i]) { next = i; break; }
+    for (var i = 0; i < ths.length; i++) if (p < ths[i]) { next = i; break; }
+    var entitledGift = {};
+    giftTiers(tiers.filter(function (x, idx) { return p >= ths[idx]; })).forEach(function (x) { entitledGift[x.id] = true; });
 
     var html = "";
-    if (next >= 0 && config.remaining) {
-      html += '<p class="ribbon__remaining">' +
-        esc(t(config.remaining).replace("{amount}", money(ths[next] - sub, cur))) + "</p>";
-    } else if (next < 0 && config.complete) {
-      html += '<p class="ribbon__remaining">' + esc(t(config.complete)) + "</p>";
+    if (config.showHeading !== false) {
+      if (next >= 0 && config.remaining) {
+        html += '<p class="ribbon__heading">' + esc(fill(t(config.remaining), ths[next] - p, cur)) + "</p>";
+      } else if (next < 0 && config.complete) {
+        html += '<p class="ribbon__heading">' + esc(t(config.complete)) + "</p>";
+      }
     }
-    html += '<div class="ribbon__track"><div class="ribbon__fill" style="width:' +
-      fillPercent(sub, ths).toFixed(2) + '%"></div></div><div class="ribbon__steps">';
     var inCart = {};
-    cart.items.forEach(function (i) { var g = giftTierOf(i); if (g) inCart[g] = true; });
-    config.tiers.forEach(function (tier, idx) {
-      var done = sub >= ths[idx];
-      var canAdd = done && config.autoAdd === false && tier.reward && tier.reward.type === "gift" &&
-        !inCart[tier.id] && !unavailable[tier.id];
+    cart.items.forEach(function (it) { var g = giftTierOf(it); if (g) inCart[g] = true; });
+
+    html += '<div class="ribbon__track"><div class="ribbon__fill" style="width:' +
+      fillPercent(p, ths).toFixed(2) + '%"></div></div><div class="ribbon__steps">';
+    tiers.forEach(function (tier, idx) {
+      var done = p >= ths[idx];
+      var canAdd = done && config.autoAdd === false && entitledGift[tier.id] && !inCart[tier.id] && !unavailable[tier.id];
       html += '<div class="ribbon__step' + (done ? " is-done" : "") + '">' +
         '<span class="ribbon__dot" aria-hidden="true"></span>' +
-        '<span class="ribbon__label">' + esc(t(tier.label).replace("{amount}", money(ths[idx], cur))) +
-        (done ? '<span class="visually-hidden"> ✓</span>' : "") + "</span>" +
+        '<span class="ribbon__label">' + esc(fill(t(tier.label), ths[idx], cur)) +
+        (done ? '<span class="ribbon__sr"> ✓</span>' : "") + "</span>" +
         (canAdd ? '<button type="button" class="ribbon__add" data-ribbon-add="' + esc(tier.id) + '">' +
           esc(t(config.addLabel) || "+") + "</button>" : "") + "</div>";
     });
     html += "</div>";
-    for (var k = 0; k < nodes.length; k++) nodes[k].innerHTML = html;
+    var vars = styleVars();
+    for (var k = 0; k < nodes.length; k++) {
+      var visible = show && shownAt(nodes[k]);
+      nodes[k].innerHTML = visible ? html : "";
+      nodes[k].hidden = !visible;
+      if (vars && nodes[k].setAttribute) nodes[k].setAttribute("style", vars);
+    }
   }
 
-  window.Ribbon = { sync: sync, render: render, plan: plan, addGift: addGift, version: "1.1.0" };
+  window.Ribbon = { sync: sync, render: render, plan: plan, addGift: addGift, version: "2.0.0" };
 
   if (document.addEventListener) document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest && e.target.closest("[data-ribbon-add]");
@@ -231,6 +319,17 @@
     b.disabled = true;
     addGift(b.getAttribute("data-ribbon-add"));
   });
+
+  if (ctx.preview) {
+    window.addEventListener("message", function (e) {
+      var d = e.data;
+      if (!d || d.type !== "ribbon:preview") return;
+      if (d.config) config = d.config;
+      if (d.context) for (var key in d.context) ctx[key] = d.context[key];
+      render(d.cart || lastCart);
+    });
+    return;
+  }
 
   // Paint instantly from the inline cart (no flash), then reconcile.
   var initial = readJSON("ribbon-cart");

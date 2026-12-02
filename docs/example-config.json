@@ -1,30 +1,73 @@
 {
+  "_note": "TryScent Days as read from Kite on 2 Dec 2026, in the runtime-config shape. Create it in the admin (Offers → Create offer); this file is a reference.",
   "version": 1,
   "enabled": true,
+  "progress": "subtotal",
+  "basis": "before",
   "autoAdd": true,
-  "_note": "TryScent values read from Kite 'TryScent Days' on 2 Dec 2026 (SEK). Gift variants: confirm which Mystik Parfym variant each Kite goal uses (Kite shows '1 Selected'), and copy each goal's per-currency amounts and translations from Kite before launch.",
-  "remaining": { "sv": "Handla för {amount} till för att låsa upp nästa belöning" },
-  "complete": { "sv": "Du har låst upp alla belöningar!" },
-  "addLabel": { "sv": "Lägg till gåva" },
-  "guardMessage": "Din gratis gåva gäller inte längre. Gå tillbaka till varukorgen.",
+  "highestGiftOnly": false,
+  "widgetOnly": false,
+  "showHeading": false,
+  "display": {
+    "cartPage": true,
+    "sideCart": true,
+    "productPage": false
+  },
+  "design": {
+    "barFill": "#1A1A1A",
+    "barEmpty": "#CCCCCC",
+    "text": "#000000",
+    "icon": "#000000",
+    "background": "",
+    "border": "",
+    "textSize": "small",
+    "spacingY": 10,
+    "paddingX": 10,
+    "radius": 10
+  },
   "tiers": [
     {
-      "id": "t1", "threshold": 600,
-      "reward": { "type": "gift", "variantId": "gid://shopify/ProductVariant/51115135926342" },
+      "id": "t1",
+      "threshold": 600,
+      "reward": {
+        "type": "gift",
+        "variantId": "gid://shopify/ProductVariant/51115135926342"
+      },
       "message": "FREEGIFT3",
-      "label": { "sv": "{amount} och få en 50ml Mystery-Doft!" }
+      "label": {
+        "sv": "{{CURRENCY}}{{MIN_AMOUNT}} och få en 50ml Mystery-Doft!",
+        "da": "Køb for {{MIN_AMOUNT}} {{CURRENCY}} og få en 50 ml mystisk parfume!",
+        "fi": "Osta vähintään {{MIN_AMOUNT}} {{CURRENCY}} edestä ja saat 50 ml:n mysteerihajuveden!"
+      }
     },
     {
-      "id": "t2", "threshold": 650,
-      "reward": { "type": "free_shipping" },
+      "id": "t2",
+      "threshold": 650,
+      "reward": {
+        "type": "free_shipping",
+        "valueType": "percentage",
+        "value": 100
+      },
       "message": "SHIPPING2",
-      "label": { "sv": "{amount} och få gratis frakt" }
+      "label": {
+        "sv": "{{CURRENCY}}{{MIN_AMOUNT}} och få gratis frakt",
+        "da": "Køb for {{MIN_AMOUNT}} {{CURRENCY}} og få gratis fragt",
+        "fi": "Osta vähintään {{MIN_AMOUNT}} {{CURRENCY}} edestä ja saat ilmaisen toimituksen"
+      }
     },
     {
-      "id": "t3", "threshold": 890,
-      "reward": { "type": "gift", "variantId": "gid://shopify/ProductVariant/51115135926342" },
+      "id": "t3",
+      "threshold": 890,
+      "reward": {
+        "type": "gift",
+        "variantId": "gid://shopify/ProductVariant/51115135926342"
+      },
       "message": "FREEGIFT4",
-      "label": { "sv": "{amount} och få en 50ml Mystery-Doft!" }
+      "label": {
+        "sv": "{{CURRENCY}}{{MIN_AMOUNT}} och få en 50ml Mystery-Doft!",
+        "da": "Køb for {{MIN_AMOUNT}} {{CURRENCY}} og få en 50 ml mystisk parfume!",
+        "fi": "Osta vähintään {{MIN_AMOUNT}} {{CURRENCY}} edestä ja saat 50 ml:n mysteerihajuveden!"
+      }
     }
   ]
 }

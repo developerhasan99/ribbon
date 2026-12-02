@@ -1,0 +1,44 @@
+/* Ribbon progress bar. Every value can be overridden per offer from the admin
+   (Design section) via the CSS variables set on [data-ribbon-bar]. */
+[data-ribbon-bar] {
+  --ribbon-fill: #1a1a1a;
+  --ribbon-empty: #cccccc;
+  --ribbon-text: #000000;
+  --ribbon-icon: #000000;
+  --ribbon-bg: transparent;
+  --ribbon-border: transparent;
+  --ribbon-size: 13px;
+  --ribbon-py: 10px;
+  --ribbon-px: 10px;
+  --ribbon-radius: 10px;
+}
+[data-ribbon-bar][hidden] { display: none; }
+.ribbon {
+  padding: var(--ribbon-py) var(--ribbon-px);
+  background: var(--ribbon-bg);
+  border: 1px solid var(--ribbon-border);
+  border-radius: var(--ribbon-radius);
+  color: var(--ribbon-text);
+  font-size: var(--ribbon-size);
+  line-height: 1.35;
+}
+.ribbon__heading { margin: 0 0 12px; text-align: center; font-weight: 600; }
+.ribbon__track { position: relative; height: 6px; margin: 11px 0 0; background: var(--ribbon-empty); border-radius: 3px; }
+.ribbon__fill { position: absolute; inset: 0 auto 0 0; background: var(--ribbon-fill); border-radius: 3px; transition: width .35s ease; }
+.ribbon__steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: -14px; }
+.ribbon__step { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 4px; text-align: center; }
+.ribbon__dot {
+  width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid var(--ribbon-empty); background: #fff; display: grid; place-items: center;
+}
+.ribbon__step.is-done .ribbon__dot { border-color: var(--ribbon-icon); background: var(--ribbon-icon); }
+.ribbon__step.is-done .ribbon__dot::after {
+  content: ""; width: 6px; height: 3px; border: solid #fff; border-width: 0 0 1.5px 1.5px; transform: translateY(-1px) rotate(-45deg);
+}
+.ribbon__label { font-weight: 600; }
+.ribbon__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ribbon__add {
+  padding: 5px 12px; font: inherit; font-size: .92em; color: var(--ribbon-text);
+  border: 1px solid var(--ribbon-icon); border-radius: 999px; background: transparent; cursor: pointer;
+}
+.ribbon__add[disabled] { opacity: .5; cursor: default; }
