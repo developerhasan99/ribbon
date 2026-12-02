@@ -1,0 +1,24 @@
+# Ribbon discount function (unified Discount API: product + delivery in one function)
+# Generated shape matches `shopify app generate extension --template discount`.
+# Verify api_version against the CLI's current default when you scaffold.
+api_version = "2025-10"
+
+[[extensions]]
+name = "Ribbon discount"
+handle = "ribbon-discount"
+type = "function"
+description = "Makes Ribbon gift lines free and grants free shipping when cart tiers are unlocked."
+
+  [[extensions.targeting]]
+  target = "cart.lines.discounts.generate.run"
+  input_query = "src/cart_lines_discounts_generate_run.graphql"
+  export = "cart-lines-discounts-generate-run"
+
+  [[extensions.targeting]]
+  target = "cart.delivery-options.discounts.generate.run"
+  input_query = "src/cart_delivery_options_discounts_generate_run.graphql"
+  export = "cart-delivery-options-discounts-generate-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"

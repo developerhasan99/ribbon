@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "enabled": true,
+  "_note": "PLACEHOLDER thresholds copied from the DKK screenshot. Replace with the real SEK base values and per-currency amounts from the Kite admin before launch.",
+  "remaining": {
+    "sv": "Handla för {amount} till för att låsa upp nästa belöning",
+    "da": "Køb for {amount} mere for at låse op for næste belønning"
+  },
+  "complete": { "sv": "Du har låst upp alla belöningar!", "da": "Du har låst op for alle belønninger!" },
+  "guardMessage": "Din gratis gåva gäller inte längre. Gå tillbaka till varukorgen.",
+  "tiers": [
+    {
+      "id": "t1",
+      "threshold": 444,
+      "thresholds": { "DKK": 444 },
+      "reward": { "type": "gift", "variantId": "gid://shopify/ProductVariant/51115135926342" },
+      "message": "FREEGIFT1",
+      "label": {
+        "sv": "Köp för {amount} och få en 50 ml mystisk parfym!",
+        "da": "Køb for {amount} og få en 50 ml mystisk parfume!"
+      }
+    },
+    {
+      "id": "t2",
+      "threshold": 485,
+      "thresholds": { "DKK": 485 },
+      "reward": { "type": "free_shipping" },
+      "message": "FRI FRAKT",
+      "label": { "sv": "Köp för {amount} och få fri frakt", "da": "Køb for {amount} og få gratis fragt" }
+    },
+    {
+      "id": "t3",
+      "threshold": 485,
+      "thresholds": { "DKK": 485 },
+      "reward": { "type": "gift", "variantId": "gid://shopify/ProductVariant/51115135926342" },
+      "message": "FREEGIFT2",
+      "label": {
+        "sv": "Köp för {amount} och få en 50 ml mystisk parfym!",
+        "da": "Køb for {amount} og få en 50 ml mystisk parfume!"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+query GuardInput {
+  presentmentCurrencyRate
+  buyerJourney { step }
+  shop { metafield(namespace: "$app:ribbon", key: "config") { jsonValue } }
+  cart {
+    cost { subtotalAmount { amount currencyCode } }
+    lines {
+      id
+      quantity
+      cost { subtotalAmount { amount } }
+      giftAttr: attribute(key: "_ribbon_gift") { value }
+      merchandise { __typename ... on ProductVariant { id } }
+    }
+  }
+}
