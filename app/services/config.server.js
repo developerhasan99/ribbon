@@ -5,16 +5,11 @@
 // All three are written in ONE metafieldsSet call (atomic: all or nothing).
 import prisma from "../db.server";
 import { validateConfig } from "./validate-config";
+import { gql } from "./gql.server";
 export { validateConfig };
 
 const DISCOUNT_TITLE = "Ribbon — progress bar rewards";
 
-async function gql(admin, query, variables) {
-  const res = await admin.graphql(query, { variables });
-  const json = await res.json();
-  if (json.errors) throw new Error(JSON.stringify(json.errors));
-  return json.data;
-}
 
 /** Create our automatic discount once; reuse it afterwards. */
 async function ensureDiscount(admin, shop) {

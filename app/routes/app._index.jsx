@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { daily, summary } from "../services/analytics.server";
 import { pollBackfill, startBackfill } from "../services/backfill.server";
+import { gql } from "../services/gql.server";
 
 const RANGES = [7, 30, 90, 365];
 
@@ -14,8 +15,7 @@ export const loader = async ({ request }) => {
   const days = Number(new URL(request.url).searchParams.get("days")) || 30;
   const to = new Date();
   const from = new Date(to - days * 864e5);
-  const shopRes = await (await admin.graphql(`{ shop { currencyCode ianaTimezone } }`)).json();
-  const { currencyCode, ianaTimezone } = shopRes.data.shop;
+  const { currencyCode, ianaTimezone } = (await gql(admin, `{ shop { currencyCode ianaTimezone } }`)).shop;
   const backfill = await pollBackfill(admin, session.shop).catch((e) => ({ error: String(e.message || e) }));
   const [s, series] = await Promise.all([
     summary(session.shop, from, to),

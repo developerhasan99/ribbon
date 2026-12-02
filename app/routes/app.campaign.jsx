@@ -8,30 +8,34 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { publishConfig, readConfig } from "../services/config.server";
 import { configFromForm } from "../services/campaign-form";
+import { gql } from "../services/gql.server";
 
 const MAX_TIERS = 5;
 
 export const loader = async ({ request }) => {
   const { admin } = await authenticate.admin(request);
-  const [config, res] = await Promise.all([
+  // Optional lookups degrade instead of breaking the page; failures are logged with Shopify's message.
+  const soft = (query, fallback) => gql(admin, query).catch((e) => {
+    console.error("[campaign] " + e.message);
+    return fallback;
+  });
+  const [config, { shop }, loc, cur] = await Promise.all([
     readConfig(admin),
-    admin.graphql(`{
-      shop { currencyCode currencySettings(first: 50) { nodes { currencyCode enabled } } }
-      shopLocales(published: true) { locale primary }
-    }`).then((r) => r.json()),
+    gql(admin, `{ shop { currencyCode } }`),
+    soft(`{ shopLocales(published: true) { locale primary } }`, { shopLocales: [] }),
+    soft(`{ shop { currencySettings(first: 50) { nodes { currencyCode enabled } } } }`, null),
   ]);
-  const { shop, shopLocales } = res.data;
-  const locales = shopLocales.sort((a, b) => b.primary - a.primary).map((l) => l.locale);
-  const currencies = shop.currencySettings.nodes
+  const locales = loc.shopLocales.sort((a, b) => b.primary - a.primary).map((l) => l.locale);
+  if (!locales.length) locales.push(...new Set([...Object.keys(config?.remaining || {}), "en"]));
+  const currencies = (cur?.shop.currencySettings.nodes || [])
     .filter((c) => c.enabled && c.currencyCode !== shop.currencyCode).map((c) => c.currencyCode);
 
   // Titles for the gift variants already configured.
   const ids = (config?.tiers || []).map((t) => t.reward?.variantId).filter(Boolean);
   let titles = {};
   if (ids.length) {
-    const r = await (await admin.graphql(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id displayName } } }`,
-      { variables: { ids } })).json();
-    titles = Object.fromEntries(r.data.nodes.filter(Boolean).map((n) => [n.id, n.displayName]));
+    const r = await soft(`query { nodes(ids: ${JSON.stringify(ids)}) { ... on ProductVariant { id displayName } } }`, { nodes: [] });
+    titles = Object.fromEntries(r.nodes.filter(Boolean).map((n) => [n.id, n.displayName]));
   }
   return { config, base: shop.currencyCode, currencies, locales, titles };
 };

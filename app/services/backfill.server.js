@@ -3,6 +3,7 @@
 // the JSONL once Shopify reports COMPLETED. Existing rows are never overwritten.
 import prisma from "../db.server";
 import { rowsFromJsonl } from "./order-stat";
+import { gql } from "./gql.server";
 
 const ordersQuery = (since) => `{
   orders(query: "created_at:>=${since}") {
@@ -19,11 +20,6 @@ const ordersQuery = (since) => `{
   }
 }`;
 
-async function gql(admin, query, variables) {
-  const json = await (await admin.graphql(query, { variables })).json();
-  if (json.errors) throw new Error(JSON.stringify(json.errors));
-  return json.data;
-}
 
 export async function startBackfill(admin, shop, days) {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
