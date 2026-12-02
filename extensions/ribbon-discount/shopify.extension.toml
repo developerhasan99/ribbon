@@ -1,11 +1,12 @@
 # Ribbon discount function (unified Discount API: product + delivery in one function)
 # Generated shape matches `shopify app generate extension --template discount`.
-# Verify api_version against the CLI's current default when you scaffold.
-api_version = "2025-10"
+# API versions expire after ~12 months: bump together with shopify.app.toml.
+api_version = "2026-10"
 
 [[extensions]]
 name = "Ribbon discount"
 handle = "ribbon-discount"
+uid = "e8b8aabb-ff9c-aa1b-75f3-6934329bfd69931771ff"
 type = "function"
 description = "Makes Ribbon gift lines free and grants free shipping when cart tiers are unlocked."
 

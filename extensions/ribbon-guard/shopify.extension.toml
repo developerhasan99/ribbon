@@ -1,12 +1,13 @@
 # Ribbon checkout guard (Cart & Checkout Validation function).
 # Blocks checkout if a gift line would be charged at full price.
 # Scaffold with `shopify app generate extension --template cart_checkout_validation`
-# and replace src/ with these files; verify api_version/target names then.
-api_version = "2025-10"
+# Targets verified against the 2026-10 schema (Dec 2026).
+api_version = "2026-10"
 
 [[extensions]]
 name = "Ribbon guard"
 handle = "ribbon-guard"
+uid = "da2fc722-d715-c621-526b-0c9bce50c80d34a1d67b"
 type = "function"
 
   [[extensions.targeting]]
