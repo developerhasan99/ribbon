@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [] } = {}) {
+function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [], section = null, prevent = false } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -25,6 +25,7 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
     calls.push(url.replace("/", "") + (body ? " " + JSON.stringify(body) : ""));
     const ok = (j) => ({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(j)) });
     if (url.endsWith("cart.js")) return ok(cart);
+    if (url.includes("?sections=")) return ok({ "cart-drawer": "<div>fresh</div>" });
     if (url.endsWith("cart/update.js")) {
       if (body.attributes) cart.attributes = { ...cart.attributes, ...body.attributes };
       cart.items = cart.items.flatMap((i) => (i.key in body.updates ? (body.updates[i.key] ? [{ ...i, quantity: body.updates[i.key] }] : []) : [i]));
@@ -40,15 +41,21 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
   const bars = [{ innerHTML: "" }];
   const events = [];
   const document = {
-    getElementById: (id) => (id === "ribbon-config" ? { textContent: JSON.stringify(config) } : null),
+    getElementById: (id) => (id === "ribbon-config" ? { textContent: JSON.stringify(config) } : section && id === section.id ? section : null),
     // dom: fake cart controls [{ key, tagName }] found by their row's data-key.
     querySelectorAll: (sel) => sel === "[data-ribbon-bar]" ? bars
+      : sel.startsWith(".shopify-section") ? (section ? [section] : [])
       : sel === "[data-ribbon-locked]" ? dom.filter((e) => e.locked)
       : dom.filter((e) => sel.includes(`[data-key="${e.key}"]`)).map((e) => ({ closest: (s) => (s === "[data-ribbon-bar]" ? null : { closest: () => null, querySelectorAll: () => [e] }) })),
-    dispatchEvent: (e) => events.push(e),
+    dispatchEvent: (e) => { events.push(e); return !prevent; },
   };
   const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" }, ...context } };
   if (watch) window.fetch = fetch; // theme's fetch, wrapped by ribbon.js
+  if (section) {
+    window.location = { pathname: "/products/x" };
+    // The server's fresh copy of the section: same <cart-drawer> wrapper, new contents.
+    window.DOMParser = class { parseFromString() { return { getElementById: () => ({ children: [{ tagName: "CART-DRAWER", innerHTML: "new items" }] }) }; } };
+  }
   vm.runInNewContext(SRC, { window, document, fetch, console, setTimeout, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, Intl, Promise });
   return { Ribbon: window.Ribbon, window, get cart() { return cart; }, calls, bars, events };
 }
@@ -201,4 +208,25 @@ test("gift rows: quantity controls locked, other rows untouched; lockGifts:false
   const h2 = boot([product(50000), gift("g1", "t1")], { dom: [off], config: { ...CONFIG, lockGifts: false } });
   await h2.Ribbon.sync();
   assert.equal(off.disabled, false);
+});
+
+const drawerSection = () => ({ id: "shopify-section-cart-drawer", querySelector: () => ({}),
+  children: [{ tagName: "CART-DRAWER", className: "drawer active", innerHTML: "old items" }] });
+
+test("after adding a gift, the drawer section is re-rendered and stays open", async () => {
+  const section = drawerSection();
+  const h = boot([product(50000)], { section });
+  await h.Ribbon.sync();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(h.calls.includes("products/x?sections=cart-drawer"));
+  assert.deepEqual([section.children[0].innerHTML, section.children[0].className], ["new items", "drawer active"]);
+});
+
+test("theme listener calling preventDefault() skips Ribbon's refresh", async () => {
+  const section = drawerSection();
+  const h = boot([product(50000)], { section, prevent: true });
+  await h.Ribbon.sync();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(h.calls.some((c) => c.includes("?sections=")), false);
+  assert.equal(section.children[0].innerHTML, "old items");
 });

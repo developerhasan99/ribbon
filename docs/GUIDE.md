@@ -74,7 +74,7 @@ Shop base currency is **SEK**; the screenshot is in **DKK** → Ribbon must hand
  Storefront (app embed extensions/ribbon-theme + bar <div>s placed by us)
    blocks/ribbon-embed.liquid → inlines config + cart JSON, loads ribbon.js/css on every page
    assets/ribbon.js           → paints every <div data-ribbon-bar>, reconciles gift lines via Ajax Cart API,
-                                auto-syncs after the theme's cart writes
+                                auto-syncs after the theme's cart writes, re-renders cart sections after its own
 ```
 
 **Why this is stable**

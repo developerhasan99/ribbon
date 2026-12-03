@@ -14,8 +14,9 @@ const SNIPPETS = {
   drawer: '<div data-ribbon-bar data-ribbon-location="drawer"></div>',
   page: '<div data-ribbon-bar data-ribbon-location="page"></div>',
   product: '<div data-ribbon-bar data-ribbon-location="product"></div>',
-  refresh: `document.addEventListener('ribbon:cart-updated', () => {
-  // refresh the cart drawer the same way your theme does after an item is added
+  refresh: `document.addEventListener('ribbon:cart-updated', (event) => {
+  event.preventDefault(); // Ribbon skips its own redraw
+  // redraw the drawer your theme's way (event.detail.cart = the new cart)
 });`,
 };
 
@@ -78,10 +79,11 @@ export default function Help() {
                   <Code code={SNIPPETS.page} />
                   <Code code={SNIPPETS.product} />
                 </Step>
-                <Step n="3" title="Refresh the drawer when Ribbon adds a gift">
+                <Step n="3" title="Nothing to wire up for cart updates">
                   <Text as="p" tone="subdued">
-                    Ribbon notices cart changes on its own and adds or removes the free gift. Your drawer just needs to
-                    redraw when that happens, so the gift shows up:
+                    Ribbon notices cart changes on its own, adds or removes the free gift, and redraws the cart drawer and
+                    cart page so the gift shows right away. Only if your theme should redraw the drawer its own way, listen
+                    for the event and call <code>preventDefault()</code>:
                   </Text>
                   <Code code={SNIPPETS.refresh} />
                 </Step>
@@ -112,8 +114,8 @@ export default function Help() {
                   </Text>
                   <Text as="p" fontWeight="semibold">The gift is added but the drawer doesn&apos;t show it until I reload.</Text>
                   <Text as="p" tone="subdued">
-                    The drawer isn&apos;t redrawing after Ribbon changes the cart (step 3). If your theme changes the cart
-                    some unusual way and the gift isn&apos;t added at all, call <code>window.Ribbon.sync()</code> after it.
+                    Your theme&apos;s drawer may not be a normal theme section. Use the event in step 3 to redraw it the
+                    theme&apos;s way. If the gift isn&apos;t added at all, call <code>window.Ribbon.sync()</code> after the theme changes the cart.
                   </Text>
                   <Text as="p" fontWeight="semibold">Switching it off quickly.</Text>
                   <Text as="p" tone="subdued">Set the offer to Draft and save. The bar disappears and no rewards apply.</Text>

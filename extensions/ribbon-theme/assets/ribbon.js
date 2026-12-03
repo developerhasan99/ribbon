@@ -7,8 +7,10 @@
  *     Bars added later (drawer re-rendered) are painted automatically.
  *   - Cart changes the theme makes via fetch/XHR to /cart/add|change|update|clear
  *     are detected automatically. Anything else: call window.Ribbon.sync().
- *   - When Ribbon itself changes the cart it dispatches `ribbon:cart-updated`
- *     on document (detail.cart = fresh /cart.js) — re-render the drawer then.
+ *   - When Ribbon itself changes the cart (gift in/out) it dispatches `ribbon:cart-updated`
+ *     on document (detail.cart = fresh /cart.js), then re-renders the page's cart sections
+ *     (drawer, cart page) via the Section Rendering API. A theme that refreshes itself can
+ *     call event.preventDefault() in its listener to skip that.
  *
  * The discount function is the source of truth for pricing. This script only
  * keeps the cart tidy and shows progress; if it fails, nobody gets a free
@@ -169,7 +171,7 @@
       .catch(function (e) { if (e.status === 422) unavailable[tierId] = true; else throw e; })
       .then(function () { return api("cart.js"); })
       .then(function (cart) {
-        document.dispatchEvent(new CustomEvent("ribbon:cart-updated", { detail: { cart: cart } }));
+        cartChanged(cart);
         return sync(cart);
       })
       .catch(function (e) { if (window.console) console.warn(e); });
@@ -203,9 +205,45 @@
     return start.then(function (c) { return pass(0, c); }).then(function (cart) {
       render(cart);
       lockGifts(cart);
-      if (changed) document.dispatchEvent(new CustomEvent("ribbon:cart-updated", { detail: { cart: cart } }));
+      if (changed) cartChanged(cart);
       return cart;
     });
+  }
+
+  // ---- refresh the theme's cart markup after Ribbon changes the cart --------
+  // Sections holding cart markup are re-fetched with ?sections= and swapped in. Each section's
+  // direct children are kept (e.g. <cart-drawer class="active">) so an open drawer stays open.
+  var CART_MARKUP = "[data-ribbon-bar],form[action*='/cart'],input[name='updates[]'],a[href*='/cart/change'],[name='checkout']";
+  function cartChanged(cart) {
+    var ev = new CustomEvent("ribbon:cart-updated", { detail: { cart: cart }, cancelable: true });
+    if (document.dispatchEvent(ev) === false) return Promise.resolve(); // theme refreshes itself
+    return refreshSections();
+  }
+  function refreshSections() {
+    if (!window.DOMParser || !window.location) return Promise.resolve();
+    var els = document.querySelectorAll(".shopify-section[id^='shopify-section-']"), ids = [];
+    for (var i = 0; i < els.length && ids.length < 5; i++) { // API limit: 5 sections per request
+      if (els[i].querySelector(CART_MARKUP)) ids.push(els[i].id.slice("shopify-section-".length));
+    }
+    if (!ids.length) return Promise.resolve();
+    return nativeFetch(window.location.pathname + "?sections=" + ids.map(encodeURIComponent).join(","), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (sections) {
+        if (!sections) return;
+        ids.forEach(function (id) {
+          var old = document.getElementById("shopify-section-" + id);
+          var doc = sections[id] && new window.DOMParser().parseFromString(sections[id], "text/html");
+          var fresh = doc && doc.getElementById("shopify-section-" + id);
+          if (old && fresh) swapSection(old, fresh);
+        });
+      })
+      .catch(function (e) { if (window.console) console.warn(e); });
+  }
+  function swapSection(old, fresh) {
+    var a = old.children, b = fresh.children, same = a.length === b.length;
+    for (var i = 0; same && i < a.length; i++) same = a[i].tagName === b[i].tagName;
+    if (!same) { old.innerHTML = fresh.innerHTML; return; }
+    for (var j = 0; j < a.length; j++) a[j].innerHTML = b[j].innerHTML;
   }
 
   // ---- gift lock ------------------------------------------------------------
