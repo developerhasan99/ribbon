@@ -1,28 +1,29 @@
-// Is Ribbon installed in the live theme? Best-effort: any failure (e.g. the
-// read_themes scope not approved yet) reports "unknown" instead of breaking Home.
-import { gql } from "./gql.server";
+// Is the Ribbon app embed switched on in the live theme? Best-effort: any failure (e.g. the
+// read_themes scope not approved yet) reports "unknown" instead of breaking the page.
+import { gql } from "./gql.server.js";
 
-const FILES = ["snippets/ribbon-progress.liquid", "assets/ribbon.js", "assets/ribbon.css"];
+/** Pure: settings_data.json text → is the ribbon-embed block present and not disabled? */
+export function embedEnabled(settingsData) {
+  const json = JSON.parse(String(settingsData).replace(/^\s*\/\*[\s\S]*?\*\//, ""));
+  const blocks = Object.values(json.current?.blocks || {});
+  return blocks.some((b) => String(b.type).includes("/blocks/ribbon-embed/") && !b.disabled);
+}
 
 export async function themeStatus(admin, shop) {
+  const store = shop.replace(".myshopify.com", "");
+  const activateUrl = `https://admin.shopify.com/store/${store}/themes/current/editor?context=apps&activateAppId=${process.env.SHOPIFY_API_KEY}/ribbon-embed`;
   try {
-    const d = await gql(admin, `query($f: [String!]) {
-      themes(first: 1, roles: [MAIN]) { nodes { id name files(filenames: $f, first: 10) { nodes { filename } } } }
-    }`, { f: FILES });
+    const d = await gql(admin, `{
+      themes(first: 1, roles: [MAIN]) { nodes { id name
+        files(filenames: ["config/settings_data.json"], first: 1) { nodes { body { ... on OnlineStoreThemeFileBodyText { content } } } }
+      } }
+    }`);
     const theme = d.themes.nodes[0];
-    if (!theme) return { state: "unknown" };
-    const have = new Set(theme.files.nodes.map((n) => n.filename));
-    const missing = FILES.filter((f) => !have.has(f));
-    const id = theme.id.split("/").pop();
-    return {
-      state: missing.length ? "missing" : "installed",
-      themeName: theme.name,
-      missing,
-      editorUrl: `https://${shop}/admin/themes/${id}/editor`,
-      codeUrl: `https://admin.shopify.com/store/${shop.replace(".myshopify.com", "")}/themes/${id}`,
-    };
+    const content = theme?.files.nodes[0]?.body?.content;
+    if (!content) return { state: "unknown", activateUrl };
+    return { state: embedEnabled(content) ? "installed" : "missing", themeName: theme.name, activateUrl };
   } catch (e) {
     console.error("[theme] " + e.message);
-    return { state: "unknown" };
+    return { state: "unknown", activateUrl };
   }
 }

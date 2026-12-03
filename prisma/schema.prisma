@@ -38,7 +38,7 @@ model OrderStat {
   subtotalShop       Decimal  @db.Decimal(12, 2)
   discountsShop      Decimal  @default(0) @db.Decimal(12, 2) // all discounts on the order
   presentment        String
-  giftSource         String? // "ribbon" | "kite" | null
+  giftSource         String? // "ribbon" | null
   giftUnits          Int      @default(0)
   giftRetailShop     Decimal  @default(0) @db.Decimal(12, 2) // list price of free gift units
   tiers              String   @default("") // Ribbon goal ids that applied (+ free_shipping / order_discount)

@@ -107,7 +107,7 @@ function LocaleTabs({ locales, children }) {
   );
 }
 
-const PLACEHOLDER_HELP = "{amount} = amount with currency. Kite-style {{MIN_AMOUNT}} and {{CURRENCY}} also work.";
+const PLACEHOLDER_HELP = "{amount} = amount with currency. {{MIN_AMOUNT}} and {{CURRENCY}} also work.";
 
 /* ------------------------------------------------------------- color field */
 
@@ -161,7 +161,7 @@ export function ColorPicker({ label, value, onChange, allowTransparent }) {
   );
 }
 
-/** Slider + number box, like Kite's spacing controls. */
+/** Slider + number box for spacing controls. */
 function SliderField({ label, value, onChange, min = 0, max = 40 }) {
   return (
     <RangeSlider
@@ -517,9 +517,9 @@ export function PlacementSection({ settings, update }) {
   return (
     <Section title="Placement" description="Where customers see the progress bar. The theme snippet must be added to each place (see Help & Support).">
       <BlockStack gap="200">
-        <Checkbox label="Cart page" checked={d.cartPage !== false} onChange={(v) => set("cartPage", v)} helpText="{% render 'ribbon-progress', location: 'page' %}" />
-        <Checkbox label="Side cart" checked={d.sideCart !== false} onChange={(v) => set("sideCart", v)} helpText="{% render 'ribbon-progress', location: 'drawer' %}" />
-        <Checkbox label="Product pages" checked={Boolean(d.productPage)} onChange={(v) => set("productPage", v)} helpText="{% render 'ribbon-progress', location: 'product' %}" />
+        <Checkbox label="Cart page" checked={d.cartPage !== false} onChange={(v) => set("cartPage", v)} helpText='<div data-ribbon-bar data-ribbon-location="page"></div>' />
+        <Checkbox label="Side cart" checked={d.sideCart !== false} onChange={(v) => set("sideCart", v)} helpText='<div data-ribbon-bar data-ribbon-location="drawer"></div>' />
+        <Checkbox label="Product pages" checked={Boolean(d.productPage)} onChange={(v) => set("productPage", v)} helpText='<div data-ribbon-bar data-ribbon-location="product"></div>' />
       </BlockStack>
     </Section>
   );

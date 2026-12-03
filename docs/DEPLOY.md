@@ -55,7 +55,7 @@ First deploy also generates `extensions/*/schema.graphql`; run `npm test` after 
 1. Install from the custom distribution link → open Ribbon → **Campaign** → set goals → **Save & publish**.
    This creates the "Ribbon — progress bar rewards" automatic discount + "Ribbon gift guard" validation.
 2. Checkout settings → **Checkout rules**: confirm "Ribbon gift guard" is on.
-3. Theme: follow `theme/INSTALL.md` on a duplicated theme.
+3. Theme: follow the app's Help page (turn on the Ribbon app embed, place the bar) on a duplicated theme.
 4. Analytics → **Import order history** (once).
 
 ## Rollback

@@ -1,4 +1,4 @@
-// Kite-parity options: quantity progress, order/shipping values, highest gift only,
+// Offer options: quantity progress, order/shipping values, highest gift only,
 // eligibility (tags, logged in, country, schedule window), widget-only.
 import { test } from "node:test";
 import assert from "node:assert/strict";

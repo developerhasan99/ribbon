@@ -1,9 +1,9 @@
-// Dashboard numbers for a date range, mirroring Kite's analytics page.
+// Dashboard numbers for a date range.
 // Money in shop currency. "Offer order" = got a RIBBON reward (gift, shipping or
 // order discount) — see order-stat.js. Nothing else is credited to Ribbon.
-// Definitions (same as Kite's tooltips):
+// Definitions (match the dashboard tooltips):
 //   revenue        what customers paid on offer orders (after discounts)
-//   aov / baseline AOV of offer orders vs orders with no offer at all (Ribbon or Kite)
+//   aov / baseline AOV of offer orders vs orders with no offer
 //   der            reward cost ÷ revenue; cost = gift list price + waived shipping + order discount
 //   hitRate        orders that got a gift ÷ all orders
 //   firstTime      offer orders that were the customer's first order ÷ offer orders
@@ -13,8 +13,7 @@
 import prisma from "../db.server";
 
 const OFFER = `"ribbon"`;
-// Baseline excludes Kite-gift orders too, so the old app doesn't inflate or deflate it.
-const BASELINE = `(NOT "ribbon" AND "giftSource" IS NULL)`;
+const BASELINE = `(NOT "ribbon")`;
 
 async function totals(shop, from, to) {
   const [r] = await prisma.$queryRawUnsafe(`

@@ -1,4 +1,4 @@
-// One-off import of historic orders (incl. Kite era) via a Bulk Operation.
+// One-off import of historic orders via a Bulk Operation.
 // start() kicks it off; poll() is called by the dashboard loader and imports
 // the JSONL once Shopify reports COMPLETED. Existing rows are never overwritten.
 import prisma from "../db.server";

@@ -48,7 +48,7 @@ import {
 } from "../components/offer-editor/sections";
 
 // eslint-disable-next-line no-undef
-const THEME_ASSETS = path.join(process.cwd(), "theme", "assets");
+const THEME_ASSETS = path.join(process.cwd(), "extensions", "ribbon-theme", "assets");
 
 export const loader = async ({ request, params }) => {
   const { admin, session } = await authenticate.admin(request);

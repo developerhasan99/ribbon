@@ -1,11 +1,11 @@
-// Smoke test for theme/assets/ribbon.js against a fake Ajax Cart API.
+// Smoke test for extensions/ribbon-theme/assets/ribbon.js against a fake Ajax Cart API.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const vm = require("vm");
 const path = require("path");
 
-const SRC = fs.readFileSync(path.join(__dirname, "../assets/ribbon.js"), "utf8");
+const SRC = fs.readFileSync(path.join(__dirname, "../../extensions/ribbon-theme/assets/ribbon.js"), "utf8");
 const GIFT = 51115135926342;
 const CONFIG = {
   version: 1, enabled: true,
@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false, config = CONFIG, context = {} } = {}) {
+function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -45,8 +45,9 @@ function boot(items, { soldOut = false, config = CONFIG, context = {} } = {}) {
     dispatchEvent: (e) => events.push(e),
   };
   const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" }, ...context } };
-  vm.runInNewContext(SRC, { window, document, fetch, console, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, Intl, Promise });
-  return { Ribbon: window.Ribbon, get cart() { return cart; }, calls, bars, events };
+  if (watch) window.fetch = fetch; // theme's fetch, wrapped by ribbon.js
+  vm.runInNewContext(SRC, { window, document, fetch, console, setTimeout, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, Intl, Promise });
+  return { Ribbon: window.Ribbon, window, get cart() { return cart; }, calls, bars, events };
 }
 
 const product = (cents) => ({ key: "p", variant_id: 1, quantity: 1, original_line_price: cents, properties: {} });
@@ -150,7 +151,7 @@ test("schedule: before start nothing happens", async () => {
   assert.deepEqual(giftsOf(h), []);
 });
 
-test("Kite placeholders render like Kite", async () => {
+test("{{MIN_AMOUNT}} / {{CURRENCY}} placeholders render", async () => {
   const cfg = { ...CONFIG, tiers: [{ ...CONFIG.tiers[1], label: { da: "Køb for {{MIN_AMOUNT}} {{CURRENCY}} og få gratis fragt" } }] };
   const h = boot([product(10000)], { config: cfg });
   await settle(h);
@@ -169,4 +170,17 @@ test("preview mode (admin editor): renders posted config, never calls the cart A
   assert.match(bars[0].innerHTML, /Köp för 444\skr/);
   assert.match(bars[0].innerHTML, /width:100\.00%/);
   assert.equal(calls.length, 0);
+});
+
+test("theme cart writes are detected: gift added without the theme calling sync()", async () => {
+  const h = boot([], { watch: true });
+  await h.Ribbon.sync();
+  h.cart.items.push(product(50000)); // the theme's add lands in the cart...
+  await h.window.fetch("/cart/add.js", { method: "POST", body: JSON.stringify({ items: [] }) }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(h.cart.items.filter((i) => i.properties._ribbon_gift).map((i) => i.properties._ribbon_gift), ["t1", "t3"]);
+  const n = h.calls.length;
+  await h.window.fetch("/cart.js"); // reads are ignored
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(h.calls.length, n + 1);
 });

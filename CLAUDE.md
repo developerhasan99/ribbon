@@ -4,7 +4,7 @@ In-house Shopify app replacing Kite on TryScent: tiered cart progress bar → fr
 ## Brief (from the owner — this decides every trade-off)
 - Replace Kite (`free-gift-28` on store `globisoft`) with only what we use: **cart progress bar → free gifts + free shipping**, the **discount**, and **analytics**.
 - **Simple and rock solid beats features.** No script/code injection, no widget builder, no fancy extras.
-- We edit theme code by hand, so no theme app extension is needed.
+- Ribbon loads through an **app embed** (`extensions/ribbon-theme`); we place the bar in theme code by hand (`<div data-ribbon-bar data-ribbon-location="…">`).
 - **Ship ASAP.**
 
 Read `docs/GUIDE.md` (architecture, rules contract, cutover) and `docs/ROADMAP.md` (what's next) before changing behaviour.
@@ -13,7 +13,7 @@ Read `docs/GUIDE.md` (architecture, rules contract, cutover) and `docs/ROADMAP.m
 - Engine (M0), app shell (M1 code) and admin UI (M2) done; see `docs/ROADMAP.md`. Next: link + deploy (`docs/DEPLOY.md`), theme QA (M3).
 - One app for every store in the owner's Shopify Plus org; hosted on Railway (Dockerfile) with Postgres.
 - Layout: `app/routes` (Offers home, offer editor `app.offers.$id`, Analytics, Help), `app/components` (editor sections, format),
-  `app/services` (pure modules are tested; `*.server.js` touch Prisma/Admin API), `extensions/` (functions), `theme/`, `prisma/`.
+  `app/services` (pure modules are tested; `*.server.js` touch Prisma/Admin API), `extensions/` (functions + `ribbon-theme` app embed), `prisma/`.
 - Offers: many per shop, exactly one ACTIVE (published). Kite-parity options are documented in GUIDE §4.
 
 ## Tests
@@ -24,7 +24,7 @@ npm run build     # app compiles
 Analytics SQL has no unit test (needs Postgres); verify against a local Postgres when changing it.
 
 ## Invariants — don't break these
-- **Pricing lives only in the discount function.** `theme/assets/ribbon.js` is UX; if it fails nobody gets a free product.
+- **Pricing lives only in the discount function.** `extensions/ribbon-theme/assets/ribbon.js` is UX; if it fails nobody gets a free product.
 - **`extensions/ribbon-discount/src/rules.js` is the contract.** `ribbon.js` mirrors it by hand — change both together,
   keep tests for the same cases on both sides. The guard imports rules.js via relative path (esbuild bundles it).
 - Progress = non-gift lines (subtotal **before discounts**, or item quantity), in cart currency. Gift line = `_ribbon_gift=<tierId>` property;
@@ -36,7 +36,8 @@ Analytics SQL has no unit test (needs Postgres); verify against a local Postgres
 - No storefront → app-server calls. Theme reads `shop.metafields.ribbon.config`; functions read `$app:ribbon/config`.
   All three metafields are written in one atomic `metafieldsSet` (`app/services/config.server.js`).
 - Webhook handler is idempotent (upsert by order GID) and makes no Admin API calls.
-- `ribbon.js` sync is serialized, max 2 write passes, no retry on 422 (sold-out gift).
+- `ribbon.js` sync is serialized, max 2 write passes, no retry on 422 (sold-out gift). It auto-syncs after theme fetch/XHR writes to `/cart/(add|change|update|clear)`; its own calls use the unwrapped fetch.
+- Analytics credits a discount to Ribbon only if the order has the `_ribbon` cart attribute (set by `ribbon.js`).
 - Tier `id`s are stored on cart lines and orders — never rename after launch.
 
 ## Conventions
@@ -44,7 +45,7 @@ Analytics SQL has no unit test (needs Postgres); verify against a local Postgres
 - Admin UI: **Polaris React** + App Bridge (`NavMenu`, `TitleBar`, `SaveBar`, toasts), same patterns and spacing as the owner's
   `~/Desktop/Shopify/magyx-cart-drawer` app (editor: 240px nav column, Section/Group blocks, fixed live preview on the right).
   Not Polaris web components.
-- The editor preview runs the real `theme/assets/ribbon.js` + `ribbon.css` in preview mode — style changes go in those files.
+- The editor preview runs the real `extensions/ribbon-theme/assets/ribbon.js` + `ribbon.css` in preview mode — style changes go in those files.
 - Everything is per shop (`shop` column / per-shop metafields). Never hardcode a store, currency or time zone.
 - Money in tests/engine = integer minor units (cents/öre). Thresholds in each shop's base currency; analytics stored in shop currency.
 - Function API target/field names follow late-2025 docs — reconcile with `shopify app generate extension` output (GUIDE §7).

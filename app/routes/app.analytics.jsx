@@ -347,7 +347,7 @@ export default function Analytics() {
                       <IndexTable.Row id={t.tier} key={t.tier} position={i}>
                         <IndexTable.Cell>
                           <BlockStack gap="0">
-                            <Text as="span" fontWeight="semibold">{goalNames[t.tier] || (/^t\d+$/.test(t.tier) ? `Goal ${t.tier}` : "Kite rule")}</Text>
+                            <Text as="span" fontWeight="semibold">{goalNames[t.tier] || (/^t\d+$/.test(t.tier) ? `Goal ${t.tier}` : t.tier)}</Text>
                             <Text as="span" variant="bodyXs" tone="subdued">{t.tier}</Text>
                           </BlockStack>
                         </IndexTable.Cell>

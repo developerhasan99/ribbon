@@ -7,9 +7,7 @@
 //   - an automatic discount whose title is one of the shop's Ribbon titles
 //     (offer names + goal cart labels, passed in as `ribbonTitles`) AND the order
 //     carries the `_ribbon` note attribute that ribbon.js sets on the cart. Titles
-//     alone aren't enough: goal labels are often copied from Kite (e.g. FREEGIFT3).
-// Kite gift lines are recorded (giftSource "kite") so the baseline can exclude
-// them during the switch, but they are never counted as Ribbon results.
+//     alone aren't proof: another discount can share a cart label (e.g. FREEGIFT3).
 
 const prop = (line, name) => (line.properties || []).find((p) => p.name === name)?.value;
 const money = (set, fallback) => Number(set?.shop_money?.amount ?? fallback ?? 0);
@@ -30,17 +28,11 @@ export function orderStatFromWebhook(shop, o, ribbonTitles = new Set()) {
 
   for (const li of o.line_items || []) {
     const ribbonGift = prop(li, "_ribbon_gift");
-    const kite = prop(li, "_free_product") === "true";
-    if (!ribbonGift && !kite) continue;
-    if (ribbonGift) {
-      source = "ribbon";
-      // Only Ribbon gifts count toward Ribbon's gift numbers.
-      giftUnits += li.quantity;
-      giftRetail += money(li.price_set, li.price) * li.quantity;
-      tiers.add(ribbonGift);
-    } else {
-      source = source || "kite";
-    }
+    if (!ribbonGift) continue;
+    source = "ribbon";
+    giftUnits += li.quantity;
+    giftRetail += money(li.price_set, li.price) * li.quantity;
+    tiers.add(ribbonGift);
   }
 
   // Ribbon's own shipping / order discounts, by title.
@@ -53,7 +45,7 @@ export function orderStatFromWebhook(shop, o, ribbonTitles = new Set()) {
   const orderIdx = new Set(apps.filter((d) => d.target_type === "line_item" && isRibbon(d)).map((d) => d.index));
   const shippingWaived = allocated(o.shipping_lines, shipIdx);
   // Gift lines are already costed at list price (giftRetail); their free-gift discount isn't an order discount.
-  const paidLines = (o.line_items || []).filter((l) => !prop(l, "_ribbon_gift") && prop(l, "_free_product") !== "true");
+  const paidLines = (o.line_items || []).filter((l) => !prop(l, "_ribbon_gift"));
   const orderDiscount = allocated(paidLines, orderIdx);
   if (shipIdx.size) tiers.add("free_shipping");
   if (orderDiscount > 0) tiers.add("order_discount");

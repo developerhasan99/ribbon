@@ -37,7 +37,7 @@ Target: **live in ~2 weeks** with one developer. Each milestone ends with someth
 - [ ] Product subtotal/quantity progress (collection-scoped) — Kite has it, TryScent doesn't use it
 
 ## M3 — Theme integration & QA (day 6–8)
-- [ ] Follow `theme/INSTALL.md` on a duplicated theme (drawer + cart page, hide controls on gift lines, call `Ribbon.sync()`)
+- [ ] On a duplicated theme: turn on the Ribbon app embed, place `<div data-ribbon-bar …>` in drawer + cart page, redraw drawer on `ribbon:cart-updated`
 - [ ] Remove Kite embed/blocks in that theme copy only
 - [ ] QA matrix (SE/SEK, DK/DKK, + every other active market):
   - below / exactly at / above each threshold; equal thresholds (485/485)

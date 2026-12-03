@@ -6,7 +6,7 @@ One Shopify app for every store in our Plus organization, hosted on Railway.
 - **Start here:** `docs/GUIDE.md` (what Kite does, architecture, rules, cutover)
 - **Plan / status:** `docs/ROADMAP.md`
 - **Deploy:** `docs/DEPLOY.md`
-- **Theme:** `theme/INSTALL.md`
+- **Theme:** app embed `extensions/ribbon-theme` — setup steps on the app's Help page
 
 ```bash
 npm install

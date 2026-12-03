@@ -1,0 +1,32 @@
+{%- comment -%}
+  App embed: loads Ribbon on every page. Place the bar in theme code where it should show:
+    <div data-ribbon-bar data-ribbon-location="drawer"></div>    cart drawer / side cart
+    <div data-ribbon-bar data-ribbon-location="page"></div>      cart page
+    <div data-ribbon-bar data-ribbon-location="product"></div>   product page
+  The active offer decides where it actually shows, who is eligible and how it looks.
+{%- endcomment -%}
+{%- assign ribbon_config = shop.metafields.ribbon.config.value -%}
+{%- if ribbon_config and ribbon_config.enabled -%}
+  <script type="application/json" id="ribbon-config">{{ ribbon_config | json }}</script>
+  <script type="application/json" id="ribbon-cart">{{ cart | json }}</script>
+  <script>
+    window.RibbonContext = {
+      locale: {{ request.locale.iso_code | json }},
+      currency: {{ cart.currency.iso_code | json }},
+      country: {{ localization.country.iso_code | json }},
+      rate: (window.Shopify && Shopify.currency && Number(Shopify.currency.rate)) || 1,
+      customer: {% if customer %}{ loggedIn: true, tags: {{ customer.tags | json }} }{% else %}{ loggedIn: false, tags: [] }{% endif %},
+      routes: { root: {{ routes.root_url | json }} }
+    };
+  </script>
+  {{ 'ribbon.css' | asset_url | stylesheet_tag }}
+  <script src="{{ 'ribbon.js' | asset_url }}" defer></script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Ribbon",
+  "target": "body",
+  "settings": []
+}
+{% endschema %}

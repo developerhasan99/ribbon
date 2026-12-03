@@ -2,8 +2,11 @@
  * Ribbon — cart progress bar + automatic free gifts.
  * No dependencies. Exposes window.Ribbon = { sync, render, plan, addGift }.
  *
- * Contract with the theme (see theme/INSTALL.md):
- *   - After ANY cart change the theme makes, call:  window.Ribbon.sync()
+ * Loaded by the Ribbon app embed (extensions/ribbon-theme). Contract with the theme:
+ *   - Bars go in <div data-ribbon-bar data-ribbon-location="drawer|page|product">.
+ *     Bars added later (drawer re-rendered) are painted automatically.
+ *   - Cart changes the theme makes via fetch/XHR to /cart/add|change|update|clear
+ *     are detected automatically. Anything else: call window.Ribbon.sync().
  *   - When Ribbon itself changes the cart it dispatches `ribbon:cart-updated`
  *     on document (detail.cart = fresh /cart.js) — re-render the drawer then.
  *
@@ -18,11 +21,13 @@
  */
 (function () {
   "use strict";
-  if (window.Ribbon) return; // snippet may be rendered more than once
+  if (window.Ribbon) return; // loaded once
 
   var GIFT_ATTR = "_ribbon_gift";
   var MARK_ATTR = "_ribbon";
   var ctx = window.RibbonContext || {};
+  // Ribbon's own requests bypass the cart watcher below (no feedback loop).
+  var nativeFetch = window.fetch ? window.fetch.bind(window) : fetch;
   var root = (ctx.routes && ctx.routes.root) || "/";
   if (root.slice(-1) !== "/") root += "/";
 
@@ -121,15 +126,15 @@
       adds.push({ id: numericId(open[id].reward.variantId), quantity: 1, properties: p });
     });
 
-    // Mark the cart so analytics can tell Ribbon's discounts apart from same-titled ones
-    // (e.g. Kite's). Lands on the order as note attribute _ribbon.
+    // Mark the cart so analytics only credits Ribbon on carts the bar actually ran on.
+    // Lands on the order as note attribute _ribbon.
     var mark = cart.items.length > 0 && !(cart.attributes && cart.attributes[MARK_ATTR]);
     return { updates: hasUpdates ? updates : null, adds: adds, mark: mark };
   }
 
   // ---- cart I/O -----------------------------------------------------------
   function api(path, body) {
-    return fetch(root + path, {
+    return nativeFetch(root + path, {
       method: body ? "POST" : "GET",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: body ? JSON.stringify(body) : undefined,
@@ -217,7 +222,7 @@
       }).format(cents / 100);
     } catch (e) { return (cents / 100).toFixed(2) + " " + currency; }
   }
-  /** {amount} = formatted amount; Kite-style {{MIN_AMOUNT}} / {{CURRENCY}} also work. */
+  /** {amount} = formatted amount; {{MIN_AMOUNT}} / {{CURRENCY}} also work. */
   function fill(text, value, currency) {
     var amount = isQty() ? String(value) : money(value, currency);
     var bare = isQty() ? String(value) : String(Math.round(value) % 100 ? (value / 100).toFixed(2) : value / 100);
@@ -315,6 +320,7 @@
       nodes[k].innerHTML = visible ? html : "";
       nodes[k].hidden = !visible;
       if (vars && nodes[k].setAttribute) nodes[k].setAttribute("style", vars);
+      if (nodes[k].setAttribute) nodes[k].setAttribute("data-ribbon-painted", "");
     }
   }
 
@@ -337,6 +343,32 @@
       render(d.cart || lastCart);
     });
     return;
+  }
+
+  // ---- watch the theme -----------------------------------------------------
+  // Any cart write the theme makes → reconcile (gifts in/out). Ribbon's own calls use nativeFetch.
+  var CART_WRITE = /\/cart\/(add|change|update|clear)(\.js|\.json)?(\?|$)/;
+  function afterThemeWrite() { setTimeout(function () { sync(); }, 0); }
+  if (window.fetch) {
+    window.fetch = function (input) {
+      var p = nativeFetch.apply(null, arguments);
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      if (CART_WRITE.test(url)) p.then(function (r) { if (r.ok) afterThemeWrite(); }, function () {});
+      return p;
+    };
+  }
+  if (window.XMLHttpRequest) {
+    var xhrOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      if (CART_WRITE.test(String(url))) this.addEventListener("load", function () { if (this.status < 400) afterThemeWrite(); });
+      return xhrOpen.apply(this, arguments);
+    };
+  }
+  // Bars inserted later (drawer HTML swapped by the theme) get painted from the last known cart.
+  if (window.MutationObserver && document.body) {
+    new MutationObserver(function () {
+      if (lastCart && document.querySelector("[data-ribbon-bar]:not([data-ribbon-painted])")) render();
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   // Paint instantly from the inline cart (no flash), then reconcile.

@@ -1,6 +1,6 @@
 // Ribbon rule engine — pure functions, no Shopify imports.
-// The SAME logic is mirrored in theme/assets/ribbon.js (keep them in sync;
-// tests/rules.test.js and theme/tests are the contract both must satisfy).
+// The SAME logic is mirrored in extensions/ribbon-theme/assets/ribbon.js (keep them in sync;
+// tests/rules.test.js and app/tests/ribbon.smoke.test.cjs are the contract both must satisfy).
 //
 // Config (JSON in metafields; full reference in docs/GUIDE.md §4):
 // {

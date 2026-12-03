@@ -71,9 +71,10 @@ Shop base currency is **SEK**; the screenshot is in **DKK** → Ribbon must hand
    │
    └─ Dashboard ◄── OrderStat table ◄── orders/create webhook (+ one-off backfill)
 
- Storefront (theme, edited by us)
-   snippets/ribbon-progress.liquid  → renders <div data-ribbon-bar>, inlines config + cart JSON
-   assets/ribbon.js                 → draws the bar, reconciles gift lines via Ajax Cart API
+ Storefront (app embed extensions/ribbon-theme + bar <div>s placed by us)
+   blocks/ribbon-embed.liquid → inlines config + cart JSON, loads ribbon.js/css on every page
+   assets/ribbon.js           → paints every <div data-ribbon-bar>, reconciles gift lines via Ajax Cart API,
+                                auto-syncs after the theme's cart writes
 ```
 
 **Why this is stable**
@@ -131,11 +132,8 @@ ribbon/
 ├─ docs/                       GUIDE (this), ROADMAP, example-config.json
 ├─ extensions/
 │  ├─ ribbon-discount/         Discount Function (product + delivery) + rules.js + tests  ✅ written, 15 tests incl. guard
-│  └─ ribbon-guard/            Cart & Checkout Validation Function                       ✅ written
-├─ theme/
-│  ├─ snippets/ribbon-progress.liquid                                                    ✅ written
-│  ├─ assets/ribbon.js                                                                   ✅ written, 6 tests
-│  └─ INSTALL.md               how to wire it into the cart drawer/page
+│  ├─ ribbon-guard/            Cart & Checkout Validation Function                       ✅ written
+│  └─ ribbon-theme/            app embed: blocks/ribbon-embed.liquid, assets/ribbon.js+css (tests: app/tests/ribbon.smoke.test.cjs)
 ├─ app-src/                    files to drop into the scaffolded app (see ROADMAP M1)
 │  ├─ services/config.server.js     validate + publish config, create discount & guard   ✅
 │  ├─ services/order-stat.js        order → analytics row (Ribbon + Kite history)         ✅ 3 tests

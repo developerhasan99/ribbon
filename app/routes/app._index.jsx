@@ -104,18 +104,21 @@ function ThemeNotice({ theme }) {
           <BlockStack gap="100" inlineAlign="start">
             <InlineStack align="start" gap="200" blockAlign="center">
               <Text as="h3" variant="headingSm">
-                {unknown ? "Check your theme setup" : "Your progress bar isn't in the live theme"}
+                {unknown ? "Check your theme setup" : "Ribbon isn't switched on in the live theme"}
               </Text>
-              <Badge tone="warning">{unknown ? "Not checked" : "Theme not connected"}</Badge>
+              <Badge tone="warning">{unknown ? "Not checked" : "App embed off"}</Badge>
             </InlineStack>
             <Text as="p" variant="bodyMd" tone="subdued">
               {unknown
-                ? "Ribbon couldn't read your theme. Follow the setup guide to add the progress bar to your cart."
-                : `Add the Ribbon snippet to “${theme.themeName}” so customers see the bar and get their gifts.`}
+                ? "Ribbon couldn't read your theme. Make sure the Ribbon app embed is on in the theme editor."
+                : `Turn on the Ribbon app embed in “${theme.themeName}” so customers see the bar and get their gifts.`}
             </Text>
           </BlockStack>
         </InlineStack>
-        <Button url="/app/help">Setup guide</Button>
+        <InlineStack gap="200">
+          <Button url="/app/help">Setup guide</Button>
+          <Button url={theme.activateUrl} target="_top" variant="primary">Turn on app embed</Button>
+        </InlineStack>
       </InlineStack>
     </Box>
   );
@@ -339,8 +342,8 @@ export default function Offers() {
                   </InlineStack>
                   <Text as="p" variant="bodyMd" tone="subdued">
                     {theme.state === "installed"
-                      ? `The progress bar is installed in “${theme.themeName}”.`
-                      : "The progress bar needs a one-time snippet in your cart drawer and cart page."}
+                      ? `The Ribbon app embed is on in “${theme.themeName}”.`
+                      : "Turn on the Ribbon app embed, then place the bar in your cart drawer and cart page."}
                   </Text>
                   <InlineStack>
                     <Button url="/app/help" variant="plain">Open setup guide</Button>

@@ -18,7 +18,7 @@
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
     "typecheck": "react-router typegen && tsc --noEmit",
-    "test": "node --test app/tests/*.test.js extensions/ribbon-discount/tests/*.test.js theme/tests/*.cjs"
+    "test": "node --test app/tests/*.test.js extensions/ribbon-discount/tests/*.test.js app/tests/*.cjs"
   },
   "type": "module",
   "engines": {

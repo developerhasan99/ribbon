@@ -1,0 +1,6 @@
+# Ribbon theme app extension: one app embed (Theme editor → App embeds → Ribbon) that loads
+# ribbon.js + ribbon.css and the active offer's config on every page. The bar itself shows wherever
+# the theme has <div data-ribbon-bar data-ribbon-location="drawer|page|product"></div>.
+name = "Ribbon"
+type = "theme"
+uid = "1a95ba7b-61c9-49fa-ad22-2e9a00a26524"

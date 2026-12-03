@@ -1,5 +1,5 @@
 import { useLoaderData } from "react-router";
-import { Badge, BlockStack, Box, Button, Card, InlineStack, Layout, List, Page, Text } from "@shopify/polaris";
+import { Badge, BlockStack, Box, Button, Card, InlineStack, Layout, Page, Text } from "@shopify/polaris";
 import { ClipboardIcon } from "@shopify/polaris-icons";
 import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
@@ -11,13 +11,11 @@ export const loader = async ({ request }) => {
 };
 
 const SNIPPETS = {
-  drawer: "{% render 'ribbon-progress', location: 'drawer' %}",
-  page: "{% render 'ribbon-progress', location: 'page' %}",
-  product: "{% render 'ribbon-progress', location: 'product' %}",
-  sync: "window.Ribbon && window.Ribbon.sync();",
+  drawer: '<div data-ribbon-bar data-ribbon-location="drawer"></div>',
+  page: '<div data-ribbon-bar data-ribbon-location="page"></div>',
+  product: '<div data-ribbon-bar data-ribbon-location="product"></div>',
   refresh: `document.addEventListener('ribbon:cart-updated', () => {
-  // re-render the cart drawer the way your theme does after cart/change, then:
-  window.Ribbon.render();
+  // refresh the cart drawer the same way your theme does after an item is added
 });`,
   gift: `{% if item.properties._ribbon_gift %}
   <span class="ribbon-gift-badge">Gift</span>
@@ -63,7 +61,7 @@ function Step({ n, title, children }) {
 export default function Help() {
   const { theme } = useLoaderData();
   return (
-    <Page title="Help & Support" subtitle="Add the progress bar to your theme, then create and activate an offer.">
+    <Page title="Help & Support" subtitle="Switch Ribbon on in your theme, place the bar, then activate an offer.">
       <TitleBar title="Help & Support" />
       <Layout>
         <Layout.Section>
@@ -71,34 +69,33 @@ export default function Help() {
             <Card>
               <BlockStack gap="500">
                 <Text as="h2" variant="headingMd">Theme setup</Text>
-                <Text as="p" tone="subdued">
-                  Do this on a <strong>duplicate</strong> of your live theme first (Online Store → Themes → … → Duplicate), test it, then publish.
-                </Text>
-                <Step n="1" title="Add the files">
+                <Step n="1" title="Turn on the app embed">
                   <Text as="p" tone="subdued">
-                    In the code editor, add <code>snippets/ribbon-progress.liquid</code>, <code>assets/ribbon.js</code> and{" "}
-                    <code>assets/ribbon.css</code> from the Ribbon repository (<code>theme/</code> folder).
+                    Theme editor → App embeds → switch on <strong>Ribbon</strong> and save. This loads Ribbon on every page;
+                    nothing to upload.
                   </Text>
+                  <InlineStack><Button url={theme.activateUrl} target="_top">Open theme editor</Button></InlineStack>
                 </Step>
-                <Step n="2" title="Render the bar">
-                  <Text as="p" tone="subdued">Above the line items in the cart drawer:</Text>
+                <Step n="2" title="Place the bar">
+                  <Text as="p" tone="subdued">In the theme code, paste this where the bar should appear, above the items in the cart drawer:</Text>
                   <Code code={SNIPPETS.drawer} />
                   <Text as="p" tone="subdued">On the cart page, and optionally under the add-to-cart button on product pages:</Text>
                   <Code code={SNIPPETS.page} />
                   <Code code={SNIPPETS.product} />
                 </Step>
-                <Step n="3" title="Tell Ribbon when the cart changes">
-                  <Text as="p" tone="subdued">Wherever the theme finishes a cart add, change or update:</Text>
-                  <Code code={SNIPPETS.sync} />
-                  <Text as="p" tone="subdued">When Ribbon adds or removes a gift, refresh the drawer:</Text>
+                <Step n="3" title="Refresh the drawer when Ribbon adds a gift">
+                  <Text as="p" tone="subdued">
+                    Ribbon notices cart changes on its own and adds or removes the free gift. Your drawer just needs to
+                    redraw when that happens, so the gift shows up:
+                  </Text>
                   <Code code={SNIPPETS.refresh} />
                 </Step>
-                <Step n="4" title="Lock gift lines">
-                  <Text as="p" tone="subdued">In the cart line markup (drawer and page), hide quantity and remove controls on gifts:</Text>
+                <Step n="4" title="Optional: hide the quantity buttons on the free gift">
+                  <Text as="p" tone="subdued">
+                    The free gift is a normal row in the cart. If a customer changes its quantity Ribbon puts it back to 1,
+                    so this is only for looks. In the cart row markup (drawer and page):
+                  </Text>
                   <Code code={SNIPPETS.gift} />
-                </Step>
-                <Step n="5" title="Turn the old app off in this theme copy">
-                  <Text as="p" tone="subdued">Theme editor → App embeds → switch off Kite, and delete any Kite blocks in the cart.</Text>
                 </Step>
               </BlockStack>
             </Card>
@@ -109,7 +106,7 @@ export default function Help() {
                 <BlockStack gap="200">
                   <Text as="p" fontWeight="semibold">The bar doesn&apos;t show.</Text>
                   <Text as="p" tone="subdued">
-                    Check that an offer is <strong>Active</strong>, the snippet is rendered in that place, and the
+                    Check that an offer is <strong>Active</strong>, the app embed is on, the bar is placed there, and the
                     offer&apos;s Placement includes it. Customers who don&apos;t match the eligibility rules, or visit
                     outside the schedule, don&apos;t see the bar.
                   </Text>
@@ -118,9 +115,10 @@ export default function Help() {
                     It can&apos;t reach payment: the checkout rule blocks it and asks the customer to return to the cart,
                     where the gift is removed. Make sure “Ribbon gift guard” is on under Settings → Checkout → Checkout rules.
                   </Text>
-                  <Text as="p" fontWeight="semibold">Gifts aren&apos;t added in the side cart.</Text>
+                  <Text as="p" fontWeight="semibold">The gift is added but the drawer doesn&apos;t show it until I reload.</Text>
                   <Text as="p" tone="subdued">
-                    The theme must call <code>Ribbon.sync()</code> after its own cart updates (step 3).
+                    The drawer isn&apos;t redrawing after Ribbon changes the cart (step 3). If your theme changes the cart
+                    some unusual way and the gift isn&apos;t added at all, call <code>window.Ribbon.sync()</code> after it.
                   </Text>
                   <Text as="p" fontWeight="semibold">Switching it off quickly.</Text>
                   <Text as="p" tone="subdued">Set the offer to Draft and save. The bar disappears and no rewards apply.</Text>
@@ -137,20 +135,17 @@ export default function Help() {
                 <InlineStack align="space-between" blockAlign="center">
                   <Text as="h2" variant="headingMd">Live theme</Text>
                   <Badge tone={theme.state === "installed" ? "success" : "warning"}>
-                    {theme.state === "installed" ? "Installed" : theme.state === "missing" ? "Not installed" : "Unknown"}
+                    {theme.state === "installed" ? "On" : theme.state === "missing" ? "Off" : "Unknown"}
                   </Badge>
                 </InlineStack>
-                {theme.state === "missing" ? (
-                  <>
-                    <Text as="p" tone="subdued">Missing in “{theme.themeName}”:</Text>
-                    <List>{theme.missing.map((f) => <List.Item key={f}>{f}</List.Item>)}</List>
-                  </>
-                ) : (
-                  <Text as="p" tone="subdued">
-                    {theme.state === "installed" ? `Ribbon files are in “${theme.themeName}”.` : "Ribbon can't read your themes yet."}
-                  </Text>
-                )}
-                {theme.codeUrl ? <InlineStack><Button url={theme.codeUrl} external>Open theme</Button></InlineStack> : null}
+                <Text as="p" tone="subdued">
+                  {theme.state === "installed"
+                    ? `The Ribbon app embed is on in “${theme.themeName}”.`
+                    : theme.state === "missing"
+                      ? `The Ribbon app embed is off in “${theme.themeName}”.`
+                      : "Ribbon can't read your theme yet."}
+                </Text>
+                {theme.state !== "installed" ? <InlineStack><Button url={theme.activateUrl} target="_top">Turn on app embed</Button></InlineStack> : null}
               </BlockStack>
             </Card>
             <Card>

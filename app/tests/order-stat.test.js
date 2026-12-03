@@ -37,11 +37,11 @@ test("free shipping from another discount or app is NOT credited to Ribbon", () 
   assert.equal(code.ribbon, false, "a discount code that happens to share a label is not Ribbon");
 });
 
-test("Kite gifts are recorded but never counted as Ribbon results", () => {
+test("another app's free product line is not a Ribbon gift", () => {
   const r = orderStatFromWebhook("s", { ...base, line_items: [
-    li("269.99", 1), li("174.99", 1, [{ name: "_free_product", value: "true" }, { name: "_rule_id", value: "gCy12HKi" }]),
+    li("269.99", 1), li("174.99", 1, [{ name: "_free_product", value: "true" }]),
   ] }, TITLES);
-  assert.deepEqual([r.giftSource, r.ribbon, r.giftUnits, r.giftRetailShop, r.tiers], ["kite", false, 0, 0, ""]);
+  assert.deepEqual([r.giftSource, r.ribbon, r.giftUnits, r.giftRetailShop, r.tiers], [null, false, 0, 0, ""]);
 });
 
 test("Ribbon order discount amount comes from its allocations", () => {
@@ -54,9 +54,9 @@ test("Ribbon order discount amount comes from its allocations", () => {
   assert.deepEqual([r.ribbon, r.orderDiscountShop, r.tiers], [true, 50, "order_discount"]);
 });
 
-test("same-titled discount without the Ribbon cart marker is NOT credited (Kite's FREEGIFT3)", () => {
+test("same-titled discount without the Ribbon cart marker is NOT credited", () => {
   const r = orderStatFromWebhook("s", { ...base,
-    line_items: [li("520.00", 1), li("174.99", 1, [{ name: "_free_product", value: "true" }], [alloc("174.99", 0)])],
+    line_items: [li("520.00", 1), li("174.99", 1, [], [alloc("174.99", 0)])],
     shipping_lines: ship("49.00", [alloc("49.00", 1)]),
     discount_applications: [
       { type: "automatic", title: "FREEGIFT3", target_type: "line_item" },
