@@ -5,7 +5,9 @@
 // Attribution — only what RIBBON gave counts as a Ribbon offer (`ribbon: true`):
 //   - a gift line carrying `_ribbon_gift`, or
 //   - an automatic discount whose title is one of the shop's Ribbon titles
-//     (offer names + goal cart labels, passed in as `ribbonTitles`).
+//     (offer names + goal cart labels, passed in as `ribbonTitles`) AND the order
+//     carries the `_ribbon` note attribute that ribbon.js sets on the cart. Titles
+//     alone aren't enough: goal labels are often copied from Kite (e.g. FREEGIFT3).
 // Kite gift lines are recorded (giftSource "kite") so the baseline can exclude
 // them during the switch, but they are never counted as Ribbon results.
 
@@ -45,13 +47,16 @@ export function orderStatFromWebhook(shop, o, ribbonTitles = new Set()) {
   const apps = (o.discount_applications || []).map((d, index) => ({ ...d, index }));
   // ponytail: title match — another automatic discount with exactly the same title as a Ribbon
   // offer/cart label would be counted too; store the discount id per order if that ever happens.
-  const isRibbon = (d) => d.type === "automatic" && ribbonTitles.has(String(d.title || d.description || "").trim());
+  const marked = (o.note_attributes || []).some((a) => a.name === "_ribbon");
+  const isRibbon = (d) => marked && d.type === "automatic" && ribbonTitles.has(String(d.title || d.description || "").trim());
   const shipIdx = new Set(apps.filter((d) => d.target_type === "shipping_line" && isRibbon(d)).map((d) => d.index));
   const orderIdx = new Set(apps.filter((d) => d.target_type === "line_item" && isRibbon(d)).map((d) => d.index));
   const shippingWaived = allocated(o.shipping_lines, shipIdx);
-  const orderDiscount = allocated(o.line_items, orderIdx);
+  // Gift lines are already costed at list price (giftRetail); their free-gift discount isn't an order discount.
+  const paidLines = (o.line_items || []).filter((l) => !prop(l, "_ribbon_gift") && prop(l, "_free_product") !== "true");
+  const orderDiscount = allocated(paidLines, orderIdx);
   if (shipIdx.size) tiers.add("free_shipping");
-  if (orderIdx.size) tiers.add("order_discount");
+  if (orderDiscount > 0) tiers.add("order_discount");
 
   const customerId = o.customer?.id != null ? String(o.customer.id).split("/").pop() : null;
 
@@ -69,7 +74,7 @@ export function orderStatFromWebhook(shop, o, ribbonTitles = new Set()) {
     giftUnits,
     giftRetailShop: r2(giftRetail),
     tiers: [...tiers].join(","),
-    ribbon: source === "ribbon" || shipIdx.size > 0 || orderIdx.size > 0,
+    ribbon: source === "ribbon" || shipIdx.size > 0 || orderDiscount > 0,
     freeShipping: shipIdx.size > 0,
     shippingWaivedShop: r2(shippingWaived),
     orderDiscountShop: r2(orderDiscount),
@@ -90,6 +95,7 @@ export function orderStatFromBulk(shop, o, lineItems = [], discountApps = [], ri
     subtotal_price_set: set(o.subtotalPriceSet),
     total_discounts_set: set(o.totalDiscountsSet),
     presentment_currency: o.presentmentCurrencyCode,
+    note_attributes: (o.customAttributes || []).map((a) => ({ name: a.key, value: a.value })),
     shipping_lines: o.shippingLine ? [{ price_set: set(o.shippingLine.originalPriceSet), discount_allocations: allocs(o.shippingLine.discountAllocations) }] : [],
     line_items: lineItems.map((li) => ({
       quantity: li.quantity,

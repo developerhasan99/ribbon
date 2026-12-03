@@ -38,6 +38,8 @@ Revenue collected = paid total of offer orders · Orders with offers (% of all) 
 DER = discount cost ÷ revenue (Ribbon counts gift list price + waived shipping) · Threshold hit rate = orders that claimed a gift ÷ all orders ·
 First-time buyers · Gift hunter rate = customers who only buy with an offer (flag > 30%) · Segments: loyalists / first-timers / gift hunters.
 All implemented in `app/services/analytics.server.js`.
+"Offer order" = a `_ribbon_gift` line, or a Ribbon-titled automatic discount **on an order with the `_ribbon` cart attribute**
+(set by `ribbon.js`). Title alone isn't proof: goal cart labels are copied from Kite (FREEGIFT3). See `app/services/order-stat.js`.
 
 Shop base currency is **SEK**; the screenshot is in **DKK** → Ribbon must handle multiple presentment currencies (it does: base threshold × rate, or a pinned per-currency amount).
 

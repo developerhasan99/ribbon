@@ -333,7 +333,8 @@ function GoalCard({ goal, index, settings, ctx, onChange, onRemove, open, onTogg
         <Box padding="300" paddingInlineStart="400">
           <InlineStack align="space-between" blockAlign="center" gap="300" wrap={false}>
             <button type="button" className="ribbon-goal-toggle" onClick={onToggle} aria-expanded={open}>
-              <InlineStack gap="300" blockAlign="center" wrap={false}>
+              {/* align="start": InlineStack's align is a CSS var, so it would inherit the outer space-between */}
+              <InlineStack align="start" gap="300" blockAlign="center" wrap={false}>
                 <Box background="bg-surface-secondary" borderRadius="200" padding="150">
                   <Icon source={REWARD_ICON[type]} tone="base" />
                 </Box>

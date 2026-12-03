@@ -26,6 +26,7 @@ function boot(items, { soldOut = false, config = CONFIG, context = {} } = {}) {
     const ok = (j) => ({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(j)) });
     if (url.endsWith("cart.js")) return ok(cart);
     if (url.endsWith("cart/update.js")) {
+      if (body.attributes) cart.attributes = { ...cart.attributes, ...body.attributes };
       cart.items = cart.items.flatMap((i) => (i.key in body.updates ? (body.updates[i.key] ? [{ ...i, quantity: body.updates[i.key] }] : []) : [i]));
       return ok(cart);
     }
@@ -56,6 +57,7 @@ test("adds both gifts when all tiers unlocked, then is idempotent", async () => 
   const h = boot([product(50000)]);
   await settle(h);
   assert.deepEqual(h.cart.items.filter((i) => i.properties._ribbon_gift).map((i) => i.properties._ribbon_gift), ["t1", "t3"]);
+  assert.equal(h.cart.attributes._ribbon, "1"); // analytics marker
   const before = h.calls.length;
   await h.Ribbon.sync();
   assert.equal(h.calls.filter((c, i) => i >= before && c.startsWith("cart/")).length, 0, "no writes when already correct");

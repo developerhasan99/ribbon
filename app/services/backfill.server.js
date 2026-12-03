@@ -8,7 +8,7 @@ import { gql } from "./gql.server";
 const ordersQuery = (since) => `{
   orders(query: "created_at:>=${since}") {
     edges { node {
-      id name createdAt presentmentCurrencyCode
+      id name createdAt presentmentCurrencyCode customAttributes { key value }
       customer { id }
       totalPriceSet { shopMoney { amount } }
       subtotalPriceSet { shopMoney { amount } }

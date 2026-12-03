@@ -21,6 +21,7 @@
   if (window.Ribbon) return; // snippet may be rendered more than once
 
   var GIFT_ATTR = "_ribbon_gift";
+  var MARK_ATTR = "_ribbon";
   var ctx = window.RibbonContext || {};
   var root = (ctx.routes && ctx.routes.root) || "/";
   if (root.slice(-1) !== "/") root += "/";
@@ -120,7 +121,10 @@
       adds.push({ id: numericId(open[id].reward.variantId), quantity: 1, properties: p });
     });
 
-    return { updates: hasUpdates ? updates : null, adds: adds };
+    // Mark the cart so analytics can tell Ribbon's discounts apart from same-titled ones
+    // (e.g. Kite's). Lands on the order as note attribute _ribbon.
+    var mark = cart.items.length > 0 && !(cart.attributes && cart.attributes[MARK_ATTR]);
+    return { updates: hasUpdates ? updates : null, adds: adds, mark: mark };
   }
 
   // ---- cart I/O -----------------------------------------------------------
@@ -170,11 +174,15 @@
     var changed = false;
     function pass(n, cart) {
       var p = plan(cart);
-      if (!p.updates && p.adds.length === 0) return Promise.resolve(cart);
+      if (!p.updates && !p.mark && p.adds.length === 0) return Promise.resolve(cart);
       if (n >= 2) return Promise.resolve(cart); // never loop
       changed = true;
       var chain = Promise.resolve();
-      if (p.updates) chain = chain.then(function () { return api("cart/update.js", { updates: p.updates }); });
+      if (p.updates || p.mark) {
+        var body = { updates: p.updates || {} };
+        if (p.mark) { body.attributes = {}; body.attributes[MARK_ATTR] = "1"; }
+        chain = chain.then(function () { return api("cart/update.js", body); });
+      }
       p.adds.forEach(function (item) {
         chain = chain.then(function () {
           return api("cart/add.js", { items: [item] }).catch(function (e) {

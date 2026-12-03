@@ -10,10 +10,11 @@ const base = {
 const li = (price, qty, props = [], allocations = []) => ({ quantity: qty, price_set: { shop_money: { amount: price } }, properties: props, discount_allocations: allocations });
 const alloc = (amount, index) => ({ amount_set: { shop_money: { amount } }, discount_application_index: index });
 const ship = (price, allocations = []) => [{ price_set: { shop_money: { amount: price } }, discount_allocations: allocations }];
+const MARK = [{ name: "_ribbon", value: "1" }]; // cart attribute set by ribbon.js
 const TITLES = ribbonTitlesFrom([{ name: "TryScent Days", settings: { goals: [{ message: "SHIPPING2" }, { message: "FREEGIFT3" }, { message: "10% OFF" }] } }]);
 
 test("ribbon gifts and Ribbon's own shipping discount are counted", () => {
-  const r = orderStatFromWebhook("s", { ...base, line_items: [
+  const r = orderStatFromWebhook("s", { ...base, note_attributes: MARK, line_items: [
     li("269.99", 2), li("174.99", 1, [{ name: "_ribbon_gift", value: "t1" }]), li("174.99", 1, [{ name: "_ribbon_gift", value: "t3" }]),
   ], shipping_lines: ship("49.00", [alloc("49.00", 0)]),
   discount_applications: [{ type: "automatic", title: "SHIPPING2", target_type: "shipping_line", value_type: "percentage", value: "100.0" }] }, TITLES);
@@ -44,13 +45,31 @@ test("Kite gifts are recorded but never counted as Ribbon results", () => {
 });
 
 test("Ribbon order discount amount comes from its allocations", () => {
-  const r = orderStatFromWebhook("s", { ...base,
+  const r = orderStatFromWebhook("s", { ...base, note_attributes: MARK,
     line_items: [li("300.00", 1, [], [alloc("30.00", 1), alloc("50.00", 0)]), li("200.00", 1, [], [alloc("20.00", 1)])],
     discount_applications: [
       { type: "discount_code", title: "WELCOME50", target_type: "line_item" },
       { type: "automatic", title: "10% OFF", target_type: "line_item", value_type: "percentage", value: "10.0" },
     ] }, TITLES);
   assert.deepEqual([r.ribbon, r.orderDiscountShop, r.tiers], [true, 50, "order_discount"]);
+});
+
+test("same-titled discount without the Ribbon cart marker is NOT credited (Kite's FREEGIFT3)", () => {
+  const r = orderStatFromWebhook("s", { ...base,
+    line_items: [li("520.00", 1), li("174.99", 1, [{ name: "_free_product", value: "true" }], [alloc("174.99", 0)])],
+    shipping_lines: ship("49.00", [alloc("49.00", 1)]),
+    discount_applications: [
+      { type: "automatic", title: "FREEGIFT3", target_type: "line_item" },
+      { type: "automatic", title: "SHIPPING2", target_type: "shipping_line" },
+    ] }, TITLES);
+  assert.deepEqual([r.ribbon, r.orderDiscountShop, r.shippingWaivedShop, r.tiers], [false, 0, 0, ""]);
+});
+
+test("a Ribbon gift's own discount is not also counted as an order discount", () => {
+  const r = orderStatFromWebhook("s", { ...base, note_attributes: MARK,
+    line_items: [li("520.00", 1), li("174.99", 1, [{ name: "_ribbon_gift", value: "t1" }], [alloc("174.99", 0)])],
+    discount_applications: [{ type: "automatic", title: "FREEGIFT3", target_type: "line_item" }] }, TITLES);
+  assert.deepEqual([r.ribbon, r.giftRetailShop, r.orderDiscountShop, r.tiers], [true, 174.99, 0, "t1"]);
 });
 
 test("order without any offer", () => {
@@ -62,7 +81,7 @@ test("bulk JSONL backfill applies the same attribution", () => {
   const money = (a) => ({ shopMoney: { amount: a } });
   const al = (a, i) => ({ allocatedAmountSet: money(a), discountApplication: { index: i } });
   const jsonl = [
-    { id: "gid://shopify/Order/1", name: "#1", createdAt: "2026-11-01T10:00:00Z", presentmentCurrencyCode: "SEK",
+    { id: "gid://shopify/Order/1", name: "#1", createdAt: "2026-11-01T10:00:00Z", presentmentCurrencyCode: "SEK", customAttributes: [{ key: "_ribbon", value: "1" }],
       customer: { id: "gid://shopify/Customer/7" }, totalPriceSet: money("520.00"), subtotalPriceSet: money("520.00"),
       totalDiscountsSet: money("223.99"), shippingLine: { originalPriceSet: money("49.00"), discountAllocations: [al("49.00", 0)] } },
     { __parentId: "gid://shopify/Order/1", quantity: 1, originalUnitPriceSet: money("520.00"), customAttributes: [], discountAllocations: [] },
