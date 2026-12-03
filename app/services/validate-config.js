@@ -8,6 +8,7 @@ export function validateConfig(c) {
   if (!Array.isArray(c?.tiers) || c.tiers.length === 0) errors.push("at least one tier is required");
   if (c?.tiers?.length > 5) errors.push("max 5 tiers");
   if (c?.autoAdd !== undefined && typeof c.autoAdd !== "boolean") errors.push("autoAdd must be true/false");
+  if (c?.lockGifts !== undefined && typeof c.lockGifts !== "boolean") errors.push("lockGifts must be true/false");
   if (c?.progress !== undefined && !["subtotal", "quantity"].includes(c.progress)) errors.push("progress must be subtotal|quantity");
   const ids = new Set();
   (c?.tiers || []).forEach((t, i) => {

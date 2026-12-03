@@ -28,6 +28,7 @@ export function defaultSettings(primaryLocale = "en") {
     schedule: { mode: "continuous", start: "", end: "" },
     eligibility: { loggedIn: false, tags: [], countries: { mode: "include", codes: [] } },
     autoAdd: true,
+    lockGifts: true,
     highestGiftOnly: false,
     widgetOnly: false,
   };
@@ -108,6 +109,7 @@ export function buildRuntime(settings, { active, name, timeZone }) {
     progress: s.progress === "quantity" ? "quantity" : "subtotal",
     basis: s.basis === "after" ? "after" : "before",
     autoAdd: s.autoAdd !== false,
+    lockGifts: s.lockGifts !== false,
     highestGiftOnly: Boolean(s.highestGiftOnly),
     widgetOnly: Boolean(s.widgetOnly),
     showHeading: s.showHeading !== false,

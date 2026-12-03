@@ -202,8 +202,45 @@
     var start = cartArg && cartArg.items ? Promise.resolve(cartArg) : api("cart.js");
     return start.then(function (c) { return pass(0, c); }).then(function (cart) {
       render(cart);
+      lockGifts(cart);
       if (changed) document.dispatchEvent(new CustomEvent("ribbon:cart-updated", { detail: { cart: cart } }));
       return cart;
+    });
+  }
+
+  // ---- gift lock ------------------------------------------------------------
+  // Disable the theme's quantity controls on gift rows. Best-effort across themes: a row is found
+  // by the line key (data-key/-line-key/-cart-item-key/-item-key, links with the key) or Dawn-style
+  // line index; themes that don't match can put data-key="{{ item.key }}" on the row. Cosmetic only:
+  // sync() still clamps gifts to 1 and the discount function frees only 1 unit.
+  var ROW = "tr,li,[class*='cart-item' i],[class*='cartitem' i],[class*='cart_item' i],[class*='line-item' i],[class*='lineitem' i]";
+  var QTY = "input[type=number],input[name='updates[]'],quantity-input button,[class*='quantity' i] button,button[name=plus],button[name=minus]";
+  function lockGifts(cart) {
+    if (ctx.preview || !cart || !document.querySelectorAll) return;
+    // Undo the previous pass first: line indexes shift when the cart changes.
+    var old = document.querySelectorAll("[data-ribbon-locked]");
+    for (var o = 0; o < old.length; o++) {
+      if (old[o].tagName === "INPUT") old[o].readOnly = false; else old[o].disabled = false;
+      old[o].removeAttribute("data-ribbon-locked");
+    }
+    if (config.lockGifts === false) return;
+    cart.items.forEach(function (item, i) {
+      if (!giftTierOf(item)) return;
+      var k = String(item.key).replace(/["\\]/g, ""), n = i + 1;
+      var hits = document.querySelectorAll(['[data-key="' + k + '"]', '[data-line-key="' + k + '"]', '[data-cart-item-key="' + k + '"]',
+        '[data-item-key="' + k + '"]', '[href*="' + k + '"]', 'input[data-index="' + n + '"]', 'input[data-line="' + n + '"]',
+        '[id="CartItem-' + n + '"]', '[id="CartDrawer-Item-' + n + '"]'].join(","));
+      for (var h = 0; h < hits.length; h++) {
+        var row = hits[h].closest && hits[h].closest(ROW);
+        if (!row || row.closest("[data-ribbon-bar]")) continue;
+        var ctl = row.querySelectorAll(QTY);
+        for (var c = 0; c < ctl.length; c++) {
+          var el = ctl[c];
+          if (el.tagName === "INPUT" ? el.readOnly : el.disabled) continue; // theme's own state: leave it
+          if (el.tagName === "INPUT") el.readOnly = true; else el.disabled = true;
+          el.setAttribute("data-ribbon-locked", "");
+        }
+      }
     });
   }
 
@@ -366,13 +403,16 @@
   }
   // Bars inserted later (drawer HTML swapped by the theme) get painted from the last known cart.
   if (window.MutationObserver && document.body) {
+    // Attribute changes aren't observed, so painting/locking doesn't retrigger this.
     new MutationObserver(function () {
-      if (lastCart && document.querySelector("[data-ribbon-bar]:not([data-ribbon-painted])")) render();
+      if (!lastCart) return;
+      if (document.querySelector("[data-ribbon-bar]:not([data-ribbon-painted])")) render();
+      lockGifts(lastCart);
     }).observe(document.body, { childList: true, subtree: true });
   }
 
   // Paint instantly from the inline cart (no flash), then reconcile.
   var initial = readJSON("ribbon-cart");
-  if (initial) render(initial);
+  if (initial) { render(initial); lockGifts(initial); }
   sync(); // always reconcile against a fresh /cart.js
 })();

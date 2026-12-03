@@ -17,11 +17,6 @@ const SNIPPETS = {
   refresh: `document.addEventListener('ribbon:cart-updated', () => {
   // refresh the cart drawer the same way your theme does after an item is added
 });`,
-  gift: `{% if item.properties._ribbon_gift %}
-  <span class="ribbon-gift-badge">Gift</span>
-{% else %}
-  …quantity selector and remove button…
-{% endif %}`,
 };
 
 function Code({ code }) {
@@ -90,12 +85,12 @@ export default function Help() {
                   </Text>
                   <Code code={SNIPPETS.refresh} />
                 </Step>
-                <Step n="4" title="Optional: hide the quantity buttons on the free gift">
+                <Step n="4" title="Check the free gift can't be changed">
                   <Text as="p" tone="subdued">
-                    The free gift is a normal row in the cart. If a customer changes its quantity Ribbon puts it back to 1,
-                    so this is only for looks. In the cart row markup (drawer and page):
+                    With <strong>Lock gift quantity</strong> on (offer → Advanced, on by default), Ribbon disables the quantity
+                    buttons on the gift in the cart. If they still work in your theme, add{" "}
+                    <code>{'data-key="{{ item.key }}"'}</code> to the cart row element.
                   </Text>
-                  <Code code={SNIPPETS.gift} />
                 </Step>
               </BlockStack>
             </Card>

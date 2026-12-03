@@ -5,6 +5,7 @@
   "progress": "subtotal",
   "basis": "before",
   "autoAdd": true,
+  "lockGifts": true,
   "highestGiftOnly": false,
   "widgetOnly": false,
   "showHeading": false,

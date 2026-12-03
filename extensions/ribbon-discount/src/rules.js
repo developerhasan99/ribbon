@@ -6,7 +6,7 @@
 // {
 //   version: 1, enabled: true,
 //   progress: "subtotal" | "quantity",         // what the goals count
-//   autoAdd: true, highestGiftOnly: false, widgetOnly: false,
+//   autoAdd: true, lockGifts: true, highestGiftOnly: false, widgetOnly: false,
 //   eligibility: { loggedIn, tags: [..], countries: { mode: "include"|"exclude", codes: [..] } },
 //   tiers: [{ id, threshold, thresholds: { DKK: 444 },
 //             reward: { type: "gift", variantId }

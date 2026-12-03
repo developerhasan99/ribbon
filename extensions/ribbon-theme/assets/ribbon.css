@@ -13,6 +13,8 @@
   --ribbon-radius: 10px;
 }
 [data-ribbon-bar][hidden] { display: none; }
+/* Theme quantity controls on gift rows (ribbon.js lockGifts). */
+[data-ribbon-locked] { opacity: .4; cursor: not-allowed; pointer-events: none; }
 .ribbon {
   padding: var(--ribbon-py) var(--ribbon-px);
   background: var(--ribbon-bg);

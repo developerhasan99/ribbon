@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false } = {}) {
+function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [] } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -41,7 +41,10 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
   const events = [];
   const document = {
     getElementById: (id) => (id === "ribbon-config" ? { textContent: JSON.stringify(config) } : null),
-    querySelectorAll: () => bars,
+    // dom: fake cart controls [{ key, tagName }] found by their row's data-key.
+    querySelectorAll: (sel) => sel === "[data-ribbon-bar]" ? bars
+      : sel === "[data-ribbon-locked]" ? dom.filter((e) => e.locked)
+      : dom.filter((e) => sel.includes(`[data-key="${e.key}"]`)).map((e) => ({ closest: (s) => (s === "[data-ribbon-bar]" ? null : { closest: () => null, querySelectorAll: () => [e] }) })),
     dispatchEvent: (e) => events.push(e),
   };
   const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" }, ...context } };
@@ -183,4 +186,19 @@ test("theme cart writes are detected: gift added without the theme calling sync(
   await h.window.fetch("/cart.js"); // reads are ignored
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(h.calls.length, n + 1);
+});
+
+const control = (key, tagName) => ({ key, tagName, readOnly: false, disabled: false, locked: false,
+  setAttribute() { this.locked = true; }, removeAttribute() { this.locked = false; } });
+
+test("gift rows: quantity controls locked, other rows untouched; lockGifts:false leaves them", async () => {
+  const input = control("g1", "INPUT"), plus = control("g1", "BUTTON"), other = control("p", "INPUT");
+  const h = boot([product(50000), gift("g1", "t1")], { dom: [input, plus, other] });
+  await h.Ribbon.sync();
+  assert.deepEqual([input.readOnly, plus.disabled, other.readOnly], [true, true, false]);
+
+  const off = control("g1", "BUTTON");
+  const h2 = boot([product(50000), gift("g1", "t1")], { dom: [off], config: { ...CONFIG, lockGifts: false } });
+  await h2.Ribbon.sync();
+  assert.equal(off.disabled, false);
 });
