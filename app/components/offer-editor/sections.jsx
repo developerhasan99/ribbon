@@ -750,10 +750,10 @@ export function AdvancedSection({ settings, update }) {
           helpText="Off: the bar shows an “Add gift” button under each unlocked gift instead."
         />
         <Checkbox
-          label="Lock gift quantity in the cart"
+          label="Hide quantity and remove buttons on gifts"
           checked={settings.lockGifts !== false}
           onChange={(v) => update({ lockGifts: v })}
-          helpText="Disables the quantity buttons on free gifts in the cart drawer and cart page. A gift is always 1 item."
+          helpText="In the cart drawer and cart page. Gifts are always 1 item and Ribbon adds or removes them for the customer."
         />
         <Checkbox
           label="Only give the gift from the highest unlocked goal"

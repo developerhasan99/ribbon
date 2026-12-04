@@ -89,9 +89,9 @@ export default function Help() {
                 </Step>
                 <Step n="4" title="Check the free gift can't be changed">
                   <Text as="p" tone="subdued">
-                    With <strong>Lock gift quantity</strong> on (offer → Advanced, on by default), Ribbon disables the quantity
-                    buttons on the gift in the cart. If they still work in your theme, add{" "}
-                    <code>{'data-key="{{ item.key }}"'}</code> to the cart row element.
+                    With <strong>Hide quantity and remove buttons on gifts</strong> on (offer → Advanced, on by default),
+                    the gift row in the cart has no quantity selector or remove button. If they still show in your theme,
+                    add <code>{'data-key="{{ item.key }}"'}</code> to the cart row element.
                   </Text>
                 </Step>
               </BlockStack>

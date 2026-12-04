@@ -211,33 +211,48 @@
   }
 
   // ---- refresh the theme's cart markup after Ribbon changes the cart --------
-  // Sections holding cart markup are re-fetched with ?sections= and swapped in. Each section's
-  // direct children are kept (e.g. <cart-drawer class="active">) so an open drawer stays open.
+  // 1. Dawn and its forks: <cart-drawer-items>/<cart-items> have onCartUpdate(), the theme's own
+  //    refresh (their drawer is a snippet, not a section, so step 2 can't reach it).
+  // 2. Otherwise: sections holding cart markup are re-fetched with ?sections= and swapped in,
+  //    keeping each section's direct children (e.g. <cart-drawer class="active">) so an open
+  //    drawer stays open.
+  // Plus the header cart count (#cart-icon-bubble, Dawn convention) when the page has one.
   var CART_MARKUP = "[data-ribbon-bar],form[action*='/cart'],input[name='updates[]'],a[href*='/cart/change'],[name='checkout']";
   function cartChanged(cart) {
     var ev = new CustomEvent("ribbon:cart-updated", { detail: { cart: cart }, cancelable: true });
     if (document.dispatchEvent(ev) === false) return Promise.resolve(); // theme refreshes itself
-    return refreshSections();
+    return refreshCart();
   }
-  function refreshSections() {
-    if (!window.DOMParser || !window.location) return Promise.resolve();
-    var els = document.querySelectorAll(".shopify-section[id^='shopify-section-']"), ids = [];
-    for (var i = 0; i < els.length && ids.length < 5; i++) { // API limit: 5 sections per request
-      if (els[i].querySelector(CART_MARKUP)) ids.push(els[i].id.slice("shopify-section-".length));
+  function refreshCart() {
+    var hosts = document.querySelectorAll("cart-drawer-items,cart-items"), done = [], targets = [];
+    for (var h = 0; h < hosts.length; h++) {
+      if (typeof hosts[h].onCartUpdate !== "function") continue;
+      try { done.push(Promise.resolve(hosts[h].onCartUpdate())); } catch (e) { /* fall through */ }
     }
-    if (!ids.length) return Promise.resolve();
-    return nativeFetch(window.location.pathname + "?sections=" + ids.map(encodeURIComponent).join(","), { credentials: "same-origin" })
+    if (!done.length) {
+      var els = document.querySelectorAll(".shopify-section[id^='shopify-section-']");
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].querySelector(CART_MARKUP)) targets.push({ section: els[i].id.slice("shopify-section-".length), el: els[i] });
+      }
+    }
+    var bubble = document.getElementById("cart-icon-bubble");
+    if (bubble) targets.push({ section: "cart-icon-bubble", el: bubble });
+    if (targets.length) done.push(fetchSections(targets.slice(0, 5))); // API limit: 5 per request
+    return Promise.all(done).catch(function (e) { if (window.console) console.warn(e); });
+  }
+  function fetchSections(targets) {
+    if (!window.DOMParser || !window.location) return Promise.resolve();
+    var ids = targets.map(function (t) { return encodeURIComponent(t.section); }).join(",");
+    return nativeFetch(window.location.pathname + "?sections=" + ids, { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (sections) {
         if (!sections) return;
-        ids.forEach(function (id) {
-          var old = document.getElementById("shopify-section-" + id);
-          var doc = sections[id] && new window.DOMParser().parseFromString(sections[id], "text/html");
-          var fresh = doc && doc.getElementById("shopify-section-" + id);
-          if (old && fresh) swapSection(old, fresh);
+        targets.forEach(function (t) {
+          var doc = sections[t.section] && new window.DOMParser().parseFromString(sections[t.section], "text/html");
+          var fresh = doc && doc.getElementById("shopify-section-" + t.section);
+          if (fresh) swapSection(t.el, fresh);
         });
-      })
-      .catch(function (e) { if (window.console) console.warn(e); });
+      });
   }
   function swapSection(old, fresh) {
     var a = old.children, b = fresh.children, same = a.length === b.length;
@@ -247,20 +262,21 @@
   }
 
   // ---- gift lock ------------------------------------------------------------
-  // Disable the theme's quantity controls on gift rows. Best-effort across themes: a row is found
-  // by the line key (data-key/-line-key/-cart-item-key/-item-key, links with the key) or Dawn-style
-  // line index; themes that don't match can put data-key="{{ item.key }}" on the row. Cosmetic only:
-  // sync() still clamps gifts to 1 and the discount function frees only 1 unit.
-  var ROW = "tr,li,[class*='cart-item' i],[class*='cartitem' i],[class*='cart_item' i],[class*='line-item' i],[class*='lineitem' i]";
-  var QTY = "input[type=number],input[name='updates[]'],quantity-input button,[class*='quantity' i] button,button[name=plus],button[name=minus]";
+  // Hide the theme's quantity selector and remove button on gift rows (a gift is always 1 and is
+  // added/removed by Ribbon). Best-effort across themes: a row is found by the line key
+  // (data-key/-line-key/-cart-item-key/-item-key, links with the key) or Dawn-style line index;
+  // themes that don't match can put data-key="{{ item.key }}" on the row. Cosmetic only: sync()
+  // still clamps gifts to 1 and re-adds a removed gift; the discount function frees only 1 unit.
+  // Exact class tokens: substring matches would also hit wrappers like "drawer__cart-items-wrapper".
+  var ROWS = "tr,.cart-item,.cart__item,.cart-drawer__item,.cart-drawer-item,.CartItem,.cart_item,.line-item,.lineitem,[data-cart-item]";
+  var ROW = "li," + ROWS; // li can be a row, but rows also contain li (option lists), so the guard uses ROWS
+  var CONTROLS = "quantity-input,quantity-popover,input[type=number],input[name='updates[]'],button[name=plus],button[name=minus]," +
+    "[class*='quantity-selector' i],[class*='qty' i],cart-remove-button,button[name=remove],a[href*='quantity=0'],[class*='remove' i]";
   function lockGifts(cart) {
     if (ctx.preview || !cart || !document.querySelectorAll) return;
     // Undo the previous pass first: line indexes shift when the cart changes.
     var old = document.querySelectorAll("[data-ribbon-locked]");
-    for (var o = 0; o < old.length; o++) {
-      if (old[o].tagName === "INPUT") old[o].readOnly = false; else old[o].disabled = false;
-      old[o].removeAttribute("data-ribbon-locked");
-    }
+    for (var o = 0; o < old.length; o++) old[o].removeAttribute("data-ribbon-locked");
     if (config.lockGifts === false) return;
     cart.items.forEach(function (item, i) {
       if (!giftTierOf(item)) return;
@@ -270,14 +286,10 @@
         '[id="CartItem-' + n + '"]', '[id="CartDrawer-Item-' + n + '"]'].join(","));
       for (var h = 0; h < hits.length; h++) {
         var row = hits[h].closest && hits[h].closest(ROW);
-        if (!row || row.closest("[data-ribbon-bar]")) continue;
-        var ctl = row.querySelectorAll(QTY);
-        for (var c = 0; c < ctl.length; c++) {
-          var el = ctl[c];
-          if (el.tagName === "INPUT" ? el.readOnly : el.disabled) continue; // theme's own state: leave it
-          if (el.tagName === "INPUT") el.readOnly = true; else el.disabled = true;
-          el.setAttribute("data-ribbon-locked", "");
-        }
+        // Never act on a container of several rows: that would hide every item's controls.
+        if (!row || row.closest("[data-ribbon-bar]") || row.querySelector(ROWS)) continue;
+        var ctl = row.querySelectorAll(CONTROLS);
+        for (var c = 0; c < ctl.length; c++) ctl[c].setAttribute("data-ribbon-locked", "");
       }
     });
   }

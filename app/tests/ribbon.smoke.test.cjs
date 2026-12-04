@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [], section = null, prevent = false } = {}) {
+function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [], section = null, prevent = false, hosts = [] } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -45,8 +45,9 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
     // dom: fake cart controls [{ key, tagName }] found by their row's data-key.
     querySelectorAll: (sel) => sel === "[data-ribbon-bar]" ? bars
       : sel.startsWith(".shopify-section") ? (section ? [section] : [])
+      : sel === "cart-drawer-items,cart-items" ? hosts
       : sel === "[data-ribbon-locked]" ? dom.filter((e) => e.locked)
-      : dom.filter((e) => sel.includes(`[data-key="${e.key}"]`)).map((e) => ({ closest: (s) => (s === "[data-ribbon-bar]" ? null : { closest: () => null, querySelectorAll: () => [e] }) })),
+      : dom.filter((e) => sel.includes(`[data-key="${e.key}"]`)).map((e) => ({ closest: (s) => (s === "[data-ribbon-bar]" ? null : { closest: () => null, querySelector: () => null, querySelectorAll: () => [e] }) })),
     dispatchEvent: (e) => { events.push(e); return !prevent; },
   };
   const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" }, ...context } };
@@ -198,16 +199,16 @@ test("theme cart writes are detected: gift added without the theme calling sync(
 const control = (key, tagName) => ({ key, tagName, readOnly: false, disabled: false, locked: false,
   setAttribute() { this.locked = true; }, removeAttribute() { this.locked = false; } });
 
-test("gift rows: quantity controls locked, other rows untouched; lockGifts:false leaves them", async () => {
-  const input = control("g1", "INPUT"), plus = control("g1", "BUTTON"), other = control("p", "INPUT");
-  const h = boot([product(50000), gift("g1", "t1")], { dom: [input, plus, other] });
+test("gift rows: quantity + remove controls hidden, other rows untouched; lockGifts:false leaves them", async () => {
+  const qty = control("g1", "INPUT"), remove = control("g1", "CART-REMOVE-BUTTON"), other = control("p", "INPUT");
+  const h = boot([product(50000), gift("g1", "t1")], { dom: [qty, remove, other] });
   await h.Ribbon.sync();
-  assert.deepEqual([input.readOnly, plus.disabled, other.readOnly], [true, true, false]);
+  assert.deepEqual([qty.locked, remove.locked, other.locked], [true, true, false]);
 
   const off = control("g1", "BUTTON");
   const h2 = boot([product(50000), gift("g1", "t1")], { dom: [off], config: { ...CONFIG, lockGifts: false } });
   await h2.Ribbon.sync();
-  assert.equal(off.disabled, false);
+  assert.equal(off.locked, false);
 });
 
 const drawerSection = () => ({ id: "shopify-section-cart-drawer", querySelector: () => ({}),
@@ -229,4 +230,14 @@ test("theme listener calling preventDefault() skips Ribbon's refresh", async () 
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(h.calls.some((c) => c.includes("?sections=")), false);
   assert.equal(section.children[0].innerHTML, "old items");
+});
+
+test("Dawn-style theme: Ribbon calls the drawer's own onCartUpdate() instead of swapping sections", async () => {
+  let refreshed = 0;
+  const section = drawerSection();
+  const h = boot([product(50000)], { section, hosts: [{ onCartUpdate: () => { refreshed++; return Promise.resolve(); } }] });
+  await h.Ribbon.sync();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(refreshed, 1);
+  assert.equal(h.calls.some((c) => c.includes("?sections=")), false);
 });
