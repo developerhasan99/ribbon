@@ -20,6 +20,30 @@
 /* Theme quantity selector + remove button on gift rows (ribbon.js lockGifts). */
 [data-ribbon-locked] { display: none !important; }
 
+/* Loading overlay over the cart drawer / cart page while Ribbon updates the cart (ribbon.js showBusy). */
+.ribbon-busy {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .6);
+  cursor: progress;
+  animation: ribbon-fade .15s ease both;
+}
+.ribbon-busy::after {
+  content: "";
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(0, 0, 0, .12);
+  border-top-color: var(--ribbon-fill, #1a1a1a);
+  border-radius: 50%;
+  animation: ribbon-spin .7s linear infinite;
+}
+@keyframes ribbon-spin { to { transform: rotate(360deg); } }
+@keyframes ribbon-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ribbon-busy::after { animation-duration: 2s; } }
+
 /* reset */
 [data-ribbon-bar] .ribbon,
 [data-ribbon-bar] .ribbon * {

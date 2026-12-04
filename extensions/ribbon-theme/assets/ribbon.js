@@ -167,14 +167,12 @@
     var tier = config.tiers.filter(function (t) { return t.id === tierId; })[0];
     if (!tier || !tier.reward || tier.reward.type !== "gift" || ctx.preview) return Promise.resolve();
     var p = {}; p[GIFT_ATTR] = tierId;
+    showBusy();
     return api("cart/add.js", { items: [{ id: numericId(tier.reward.variantId), quantity: 1, properties: p }] })
       .catch(function (e) { if (e.status === 422) unavailable[tierId] = true; else throw e; })
       .then(function () { return api("cart.js"); })
-      .then(function (cart) {
-        cartChanged(cart);
-        return sync(cart);
-      })
-      .catch(function (e) { if (window.console) console.warn(e); });
+      .then(function (cart) { return Promise.all([cartChanged(cart), sync(cart)]); })
+      .then(function (r) { hideBusy(); return r[1]; }, function (e) { hideBusy(); if (window.console) console.warn(e); });
   }
 
   function doSync(cartArg) {
@@ -183,7 +181,7 @@
       var p = plan(cart);
       if (!p.updates && !p.mark && p.adds.length === 0) return Promise.resolve(cart);
       if (n >= 2) return Promise.resolve(cart); // never loop
-      changed = true;
+      if (p.updates || p.adds.length) { changed = true; showBusy(); } // mark-only write: nothing to show or refresh
       var chain = Promise.resolve();
       if (p.updates || p.mark) {
         var body = { updates: p.updates || {} };
@@ -205,9 +203,9 @@
     return start.then(function (c) { return pass(0, c); }).then(function (cart) {
       render(cart);
       lockGifts(cart);
-      if (changed) cartChanged(cart);
+      if (changed) cartChanged(cart).then(hideBusy, hideBusy); else hideBusy();
       return cart;
-    });
+    }, function (e) { hideBusy(); throw e; });
   }
 
   // ---- refresh the theme's cart markup after Ribbon changes the cart --------
@@ -259,6 +257,40 @@
     for (var i = 0; same && i < a.length; i++) same = a[i].tagName === b[i].tagName;
     if (!same) { old.innerHTML = fresh.innerHTML; return; }
     for (var j = 0; j < a.length; j++) a[j].innerHTML = b[j].innerHTML;
+  }
+
+  // ---- loading overlay --------------------------------------------------------
+  // While Ribbon changes the cart and the theme redraws it, cover the cart drawer / cart page box
+  // that holds a bar. The overlay lives on <body> (position: fixed over the box's rect), so the
+  // theme swapping the drawer's HTML doesn't remove it. Always cleared within 8s.
+  var BOX = ".drawer__inner,[role=dialog],cart-drawer,form[action*='/cart'],.shopify-section";
+  var busy = null;
+  function showBusy() {
+    if (busy || ctx.preview || config.loadingOverlay === false || !document.body || !document.createElement) return;
+    busy = { overlays: [], boxes: [], timer: setTimeout(hideBusy, 8000) };
+    var bars = document.querySelectorAll("[data-ribbon-bar]");
+    for (var i = 0; i < bars.length; i++) {
+      var box = bars[i].closest && bars[i].closest(BOX);
+      if (!box || busy.boxes.indexOf(box) >= 0 || !box.getBoundingClientRect) continue;
+      var r = box.getBoundingClientRect();
+      if (!r.width || !r.height || (window.getComputedStyle && getComputedStyle(box).visibility === "hidden")) continue;
+      var o = document.createElement("div");
+      o.className = "ribbon-busy";
+      o.setAttribute("aria-hidden", "true");
+      o.style.cssText = "top:" + r.top + "px;left:" + r.left + "px;width:" + r.width + "px;height:" + r.height + "px";
+      if (config.design && config.design.barFill) o.style.setProperty("--ribbon-fill", config.design.barFill);
+      document.body.appendChild(o);
+      box.setAttribute("aria-busy", "true");
+      busy.overlays.push(o);
+      busy.boxes.push(box);
+    }
+  }
+  function hideBusy() {
+    if (!busy) return;
+    clearTimeout(busy.timer);
+    busy.overlays.forEach(function (o) { if (o.parentNode) o.parentNode.removeChild(o); });
+    busy.boxes.forEach(function (b) { b.removeAttribute("aria-busy"); });
+    busy = null;
   }
 
   // ---- gift lock ------------------------------------------------------------

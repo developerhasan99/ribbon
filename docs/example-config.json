@@ -6,6 +6,7 @@
   "basis": "before",
   "autoAdd": true,
   "lockGifts": true,
+  "loadingOverlay": true,
   "highestGiftOnly": false,
   "widgetOnly": false,
   "showHeading": false,

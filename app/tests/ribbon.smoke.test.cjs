@@ -17,7 +17,7 @@ const CONFIG = {
   ],
 };
 
-function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [], section = null, prevent = false, hosts = [] } = {}) {
+function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = false, dom = [], section = null, prevent = false, hosts = [], overlay = false } = {}) {
   let cart = { currency: "DKK", items };
   let nextKey = 1; const calls = [];
   const fetch = async (url, opts = {}) => {
@@ -39,6 +39,10 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
     throw new Error("unexpected " + url);
   };
   const bars = [{ innerHTML: "" }];
+  // overlay: the bar sits in a visible drawer box; record overlays added to / removed from <body>.
+  const shown = [], body = { live: [], appendChild(el) { el.parentNode = body; body.live.push(el); shown.push(el); },
+    removeChild(el) { body.live = body.live.filter((x) => x !== el); } };
+  if (overlay) bars[0].closest = () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 400, height: 800 }), setAttribute() {}, removeAttribute() {} });
   const events = [];
   const document = {
     getElementById: (id) => (id === "ribbon-config" ? { textContent: JSON.stringify(config) } : section && id === section.id ? section : null),
@@ -49,6 +53,8 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
       : sel === "[data-ribbon-locked]" ? dom.filter((e) => e.locked)
       : dom.filter((e) => sel.includes(`[data-key="${e.key}"]`)).map((e) => ({ closest: (s) => (s === "[data-ribbon-bar]" ? null : { closest: () => null, querySelector: () => null, querySelectorAll: () => [e] }) })),
     dispatchEvent: (e) => { events.push(e); return !prevent; },
+    body: overlay ? body : undefined,
+    createElement: () => ({ style: { setProperty() {} }, setAttribute() {} }),
   };
   const window = { RibbonContext: { locale: "da", currency: "DKK", rate: 1, routes: { root: "/" }, ...context } };
   if (watch) window.fetch = fetch; // theme's fetch, wrapped by ribbon.js
@@ -57,8 +63,8 @@ function boot(items, { soldOut = false, config = CONFIG, context = {}, watch = f
     // The server's fresh copy of the section: same <cart-drawer> wrapper, new contents.
     window.DOMParser = class { parseFromString() { return { getElementById: () => ({ children: [{ tagName: "CART-DRAWER", innerHTML: "new items" }] }) }; } };
   }
-  vm.runInNewContext(SRC, { window, document, fetch, console, setTimeout, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, Intl, Promise });
-  return { Ribbon: window.Ribbon, window, get cart() { return cart; }, calls, bars, events };
+  vm.runInNewContext(SRC, { window, document, fetch, console, setTimeout, clearTimeout, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, Intl, Promise });
+  return { Ribbon: window.Ribbon, window, shown, body, get cart() { return cart; }, calls, bars, events };
 }
 
 const product = (cents) => ({ key: "p", variant_id: 1, quantity: 1, original_line_price: cents, properties: {} });
@@ -240,4 +246,20 @@ test("Dawn-style theme: Ribbon calls the drawer's own onCartUpdate() instead of 
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(refreshed, 1);
   assert.equal(h.calls.some((c) => c.includes("?sections=")), false);
+});
+
+test("loading overlay covers the drawer while a gift is added, then goes away; off when disabled", async () => {
+  const h = boot([product(50000)], { overlay: true });
+  await h.Ribbon.sync();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(h.shown.length, 1, "shown once for the whole update");
+  assert.equal(h.body.live.length, 0, "removed after the cart redraw");
+
+  const idle = boot([product(50000), gift("g1", "t1"), gift("g3", "t3")], { overlay: true });
+  await idle.Ribbon.sync();
+  assert.equal(idle.shown.length, 0, "nothing to change: no overlay");
+
+  const off = boot([product(50000)], { overlay: true, config: { ...CONFIG, loadingOverlay: false } });
+  await off.Ribbon.sync();
+  assert.equal(off.shown.length, 0);
 });

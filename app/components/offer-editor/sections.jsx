@@ -756,6 +756,12 @@ export function AdvancedSection({ settings, update }) {
           helpText="In the cart drawer and cart page. Gifts are always 1 item and Ribbon adds or removes them for the customer."
         />
         <Checkbox
+          label="Show a loading overlay while the cart updates"
+          checked={settings.loadingOverlay !== false}
+          onChange={(v) => update({ loadingOverlay: v })}
+          helpText="Covers the cart drawer and cart page with a spinner while a gift is added or removed and the cart redraws."
+        />
+        <Checkbox
           label="Only give the gift from the highest unlocked goal"
           checked={Boolean(settings.highestGiftOnly)}
           onChange={(v) => update({ highestGiftOnly: v })}

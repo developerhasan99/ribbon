@@ -29,6 +29,7 @@ export function defaultSettings(primaryLocale = "en") {
     eligibility: { loggedIn: false, tags: [], countries: { mode: "include", codes: [] } },
     autoAdd: true,
     lockGifts: true,
+    loadingOverlay: true,
     highestGiftOnly: false,
     widgetOnly: false,
   };
@@ -110,6 +111,7 @@ export function buildRuntime(settings, { active, name, timeZone }) {
     basis: s.basis === "after" ? "after" : "before",
     autoAdd: s.autoAdd !== false,
     lockGifts: s.lockGifts !== false,
+    loadingOverlay: s.loadingOverlay !== false,
     highestGiftOnly: Boolean(s.highestGiftOnly),
     widgetOnly: Boolean(s.widgetOnly),
     showHeading: s.showHeading !== false,
