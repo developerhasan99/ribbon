@@ -20,10 +20,12 @@
 /* Theme quantity selector + remove button on gift rows (ribbon.js lockGifts). */
 [data-ribbon-locked] { display: none !important; }
 
-/* Loading overlay over the cart drawer / cart page while Ribbon updates the cart (ribbon.js showBusy). */
-.ribbon-busy {
+/* Loading overlay over the cart drawer / cart page while Ribbon updates the cart (ribbon.js showBusy).
+   "body > div.ribbon-busy" (0,1,2) outranks themes' "div:empty { display: none }" (0,1,1): the overlay
+   is an empty div (the spinner is ::after). */
+body > div.ribbon-busy {
   position: fixed;
-  z-index: 2147483000;
+  z-index: 2147483647; /* max: themes put drawers there (Dawn forks do); appended last, so equal z wins */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -31,7 +33,7 @@
   cursor: progress;
   animation: ribbon-fade .15s ease both;
 }
-.ribbon-busy::after {
+body > div.ribbon-busy::after {
   content: "";
   width: 28px;
   height: 28px;
@@ -42,7 +44,7 @@
 }
 @keyframes ribbon-spin { to { transform: rotate(360deg); } }
 @keyframes ribbon-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .ribbon-busy::after { animation-duration: 2s; } }
+@media (prefers-reduced-motion: reduce) { body > div.ribbon-busy::after { animation-duration: 2s; } }
 
 /* reset */
 [data-ribbon-bar] .ribbon,

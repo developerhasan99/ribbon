@@ -261,33 +261,48 @@
 
   // ---- loading overlay --------------------------------------------------------
   // While Ribbon changes the cart and the theme redraws it, cover the cart drawer / cart page box
-  // that holds a bar. The overlay lives on <body> (position: fixed over the box's rect), so the
-  // theme swapping the drawer's HTML doesn't remove it. Always cleared within 8s.
+  // that holds a bar. The overlay lives on <body> (position: fixed) and follows the box every frame:
+  // drawers slide in from off-screen (Dawn: 0.2s) and the theme may swap the box's HTML mid-update.
+  // Always cleared within 8s.
   var BOX = ".drawer__inner,[role=dialog],cart-drawer,form[action*='/cart'],.shopify-section";
   var busy = null;
   function showBusy() {
     if (busy || ctx.preview || config.loadingOverlay === false || !document.body || !document.createElement) return;
-    busy = { overlays: [], boxes: [], timer: setTimeout(hideBusy, 8000) };
-    var bars = document.querySelectorAll("[data-ribbon-bar]");
+    busy = { overlays: [], boxes: [], timer: setTimeout(hideBusy, 8000), raf: null };
+    placeBusy();
+  }
+  function placeBusy() {
+    if (!busy) return;
+    var bars = document.querySelectorAll("[data-ribbon-bar]"), boxes = [];
     for (var i = 0; i < bars.length; i++) {
       var box = bars[i].closest && bars[i].closest(BOX);
-      if (!box || busy.boxes.indexOf(box) >= 0 || !box.getBoundingClientRect) continue;
-      var r = box.getBoundingClientRect();
-      if (!r.width || !r.height || (window.getComputedStyle && getComputedStyle(box).visibility === "hidden")) continue;
-      var o = document.createElement("div");
-      o.className = "ribbon-busy";
-      o.setAttribute("aria-hidden", "true");
-      o.style.cssText = "top:" + r.top + "px;left:" + r.left + "px;width:" + r.width + "px;height:" + r.height + "px";
-      if (config.design && config.design.barFill) o.style.setProperty("--ribbon-fill", config.design.barFill);
-      document.body.appendChild(o);
-      box.setAttribute("aria-busy", "true");
-      busy.overlays.push(o);
-      busy.boxes.push(box);
+      if (box && boxes.indexOf(box) < 0 && box.getBoundingClientRect) boxes.push(box);
     }
+    busy.boxes.forEach(function (b) { if (boxes.indexOf(b) < 0) b.removeAttribute("aria-busy"); });
+    boxes.forEach(function (box, n) {
+      var o = busy.overlays[n];
+      if (!o) {
+        o = busy.overlays[n] = document.createElement("div");
+        o.className = "ribbon-busy";
+        o.setAttribute("aria-hidden", "true");
+        if (config.design && config.design.barFill) o.style.setProperty("--ribbon-fill", config.design.barFill);
+        document.body.appendChild(o);
+      }
+      var r = box.getBoundingClientRect();
+      var hidden = !r.width || !r.height || (window.getComputedStyle && getComputedStyle(box).visibility === "hidden");
+      o.style.cssText = hidden ? "display:none" :
+        "top:" + r.top + "px;left:" + r.left + "px;width:" + r.width + "px;height:" + r.height + "px";
+      if (config.design && config.design.barFill) o.style.setProperty("--ribbon-fill", config.design.barFill);
+      box.setAttribute("aria-busy", "true");
+    });
+    for (var e = boxes.length; e < busy.overlays.length; e++) busy.overlays[e].style.cssText = "display:none";
+    busy.boxes = boxes;
+    if (window.requestAnimationFrame) busy.raf = window.requestAnimationFrame(placeBusy);
   }
   function hideBusy() {
     if (!busy) return;
     clearTimeout(busy.timer);
+    if (busy.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(busy.raf);
     busy.overlays.forEach(function (o) { if (o.parentNode) o.parentNode.removeChild(o); });
     busy.boxes.forEach(function (b) { b.removeAttribute("aria-busy"); });
     busy = null;
