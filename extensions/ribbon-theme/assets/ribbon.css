@@ -1,5 +1,8 @@
-/* Ribbon progress bar. Every value can be overridden per offer from the admin
-   (Design section) via the CSS variables set on [data-ribbon-bar]. */
+/* Ribbon progress bar. Values come from the offer's Design settings as CSS variables set on
+   [data-ribbon-bar] (the theme's div). ribbon.js renders its own .ribbon root inside it.
+   Every rule is scoped "[data-ribbon-bar] .ribbon …" (specificity ≥ 0,2,0) and resets what themes
+   commonly set on p/span/div/button (margins, line-height, letter-spacing, uppercase,
+   div:empty { display: none }), so the bar looks the same in every theme. */
 [data-ribbon-bar] {
   --ribbon-fill: #1a1a1a;
   --ribbon-empty: #cccccc;
@@ -11,36 +14,133 @@
   --ribbon-py: 10px;
   --ribbon-px: 10px;
   --ribbon-radius: 10px;
+  display: block;
 }
 [data-ribbon-bar][hidden] { display: none; }
 /* Theme quantity controls on gift rows (ribbon.js lockGifts). */
 [data-ribbon-locked] { opacity: .4; cursor: not-allowed; pointer-events: none; }
-.ribbon {
+
+/* reset */
+[data-ribbon-bar] .ribbon,
+[data-ribbon-bar] .ribbon * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-style: normal;
+  line-height: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: none;
+  color: inherit;
+}
+
+[data-ribbon-bar] .ribbon {
+  display: block;
   padding: var(--ribbon-py) var(--ribbon-px);
   background: var(--ribbon-bg);
   border: 1px solid var(--ribbon-border);
   border-radius: var(--ribbon-radius);
   color: var(--ribbon-text);
   font-size: var(--ribbon-size);
-  line-height: 1.35;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: center;
+  -webkit-font-smoothing: antialiased;
 }
-.ribbon__heading { margin: 0 0 12px; text-align: center; font-weight: 600; }
-.ribbon__track { position: relative; height: 6px; margin: 11px 0 0; background: var(--ribbon-empty); border-radius: 3px; }
-.ribbon__fill { position: absolute; inset: 0 auto 0 0; background: var(--ribbon-fill); border-radius: 3px; transition: width .35s ease; }
-.ribbon__steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: -14px; }
-.ribbon__step { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 4px; text-align: center; }
-.ribbon__dot {
-  width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box;
-  border: 2px solid var(--ribbon-empty); background: #fff; display: grid; place-items: center;
+[data-ribbon-bar] .ribbon .ribbon__heading {
+  display: block;
+  margin: 0 0 14px;
+  font-size: 1.08em;
+  font-weight: 600;
+  line-height: 1.3;
 }
-.ribbon__step.is-done .ribbon__dot { border-color: var(--ribbon-icon); background: var(--ribbon-icon); }
-.ribbon__step.is-done .ribbon__dot::after {
-  content: ""; width: 6px; height: 3px; border: solid #fff; border-width: 0 0 1.5px 1.5px; transform: translateY(-1px) rotate(-45deg);
+
+/* Track 6px high; 16px dots centred on it: steps start 11px above the track's bottom. */
+[data-ribbon-bar] .ribbon .ribbon__track {
+  display: block;
+  position: relative;
+  height: 6px;
+  margin: 5px 0 0;
+  background: var(--ribbon-empty);
+  border-radius: 3px;
+  overflow: hidden;
 }
-.ribbon__label { font-weight: 600; }
-.ribbon__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.ribbon__add {
-  padding: 5px 12px; font: inherit; font-size: .92em; color: var(--ribbon-text);
-  border: 1px solid var(--ribbon-icon); border-radius: 999px; background: transparent; cursor: pointer;
+[data-ribbon-bar] .ribbon .ribbon__fill {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  max-width: 100%;
+  background: var(--ribbon-fill);
+  border-radius: 3px;
+  transition: width .35s ease;
 }
-.ribbon__add[disabled] { opacity: .5; cursor: default; }
+[data-ribbon-bar] .ribbon .ribbon__steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: -11px;
+}
+[data-ribbon-bar] .ribbon .ribbon__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  min-width: 0;
+}
+[data-ribbon-bar] .ribbon .ribbon__dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ribbon-empty);
+  border-radius: 50%;
+  background: #fff;
+}
+[data-ribbon-bar] .ribbon .is-done .ribbon__dot { border-color: var(--ribbon-icon); background: var(--ribbon-icon); }
+[data-ribbon-bar] .ribbon .is-done .ribbon__dot::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 3px;
+  border: solid #fff;
+  border-width: 0 0 1.5px 1.5px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+[data-ribbon-bar] .ribbon .ribbon__label {
+  display: block;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+[data-ribbon-bar] .ribbon .ribbon__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+[data-ribbon-bar] .ribbon .ribbon__add {
+  display: inline-block;
+  min-height: 0;
+  min-width: 0;
+  padding: 5px 12px;
+  font-size: .92em;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ribbon-text);
+  border: 1px solid var(--ribbon-icon);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+[data-ribbon-bar] .ribbon .ribbon__add[disabled] { opacity: .5; cursor: default; }

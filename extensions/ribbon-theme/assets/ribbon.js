@@ -392,7 +392,8 @@
     var vars = styleVars();
     for (var k = 0; k < nodes.length; k++) {
       var visible = show && shownAt(nodes[k]);
-      nodes[k].innerHTML = visible ? html : "";
+      // Own root inside the theme's div: ribbon.css styles only .ribbon, never the theme's element.
+      nodes[k].innerHTML = visible ? '<div class="ribbon">' + html + "</div>" : "";
       nodes[k].hidden = !visible;
       if (vars && nodes[k].setAttribute) nodes[k].setAttribute("style", vars);
       if (nodes[k].setAttribute) nodes[k].setAttribute("data-ribbon-painted", "");

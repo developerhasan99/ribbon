@@ -165,7 +165,7 @@ function buildPreviewDoc({ ribbonCss, ribbonJs }, currency, locale) {
   .btn{margin-top:14px;height:42px;border-radius:8px;background:#303030}
 </style></head><body><div class="shell">
 <div class="head"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2 9h8l2-6H6"/><circle cx="8" cy="16.5" r="1"/><circle cx="14" cy="16.5" r="1"/></svg>Your cart</div>
-<div class="ribbon" data-ribbon-bar data-ribbon-location="drawer"></div>
+<div data-ribbon-bar data-ribbon-location="drawer"></div>
 <div class="row"><div class="img"></div><div class="lines">${skeleton("70%")}${skeleton("40%")}</div>${skeleton("40px")}</div>
 <div class="row"><div class="img"></div><div class="lines">${skeleton("60%")}${skeleton("30%")}</div>${skeleton("40px")}</div>
 <div class="foot">${skeleton("50%")}${skeleton("35%")}<div class="btn"></div></div>
