@@ -31,6 +31,10 @@ api_version = "2026-10"
   topics = ["orders/create"]
   uri = "/webhooks/orders/create"
 
+# Storefront code only calls the shop's own /cart endpoints; assets are served by Shopify.
+[network_access]
+allowed_sources = []
+
 [access.admin]
 direct_api_mode = "offline"
 embedded_app_direct_api_access = true
