@@ -195,7 +195,21 @@ test("{{MIN_AMOUNT}} / {{CURRENCY}} placeholders render", async () => {
   const cfg = { ...CONFIG, tiers: [{ ...CONFIG.tiers[1], label: { da: "Køb for {{MIN_AMOUNT}} {{CURRENCY}} og få gratis fragt" } }] };
   const h = boot([product(10000)], { config: cfg });
   await settle(h);
-  assert.match(h.bars[0].innerHTML, /Køb for 485 kr og få gratis fragt/);
+  assert.match(h.bars[0].innerHTML, /Køb for 485\skr\. og få gratis fragt/);
+});
+
+test("currency placeholders: symbol placed per locale, EUR not shown as a code", async () => {
+  const label = (t) => ({ ...CONFIG, tiers: [{ ...CONFIG.tiers[1], threshold: 65.4, label: { fi: t, en: t } }] });
+  const render = async (t, locale) => {
+    const h = boot([{ ...product(1000) }], { config: label(t), context: { locale, currency: "EUR" } });
+    h.cart.currency = "EUR";
+    await settle(h);
+    return h.bars[0].innerHTML;
+  };
+  assert.match(await render("Yli {{MIN_AMOUNT}} {{CURRENCY}} tilauksiin", "fi"), /Yli 65,40\s€ tilauksiin/);
+  assert.match(await render("Over {amount}!", "en"), /Over €65\.40!/);
+  assert.match(await render("{{CURRENCY}}{{MIN_AMOUNT}} and up", "en"), /€65\.40 and up/);
+  assert.match(await render("Symbol {{CURRENCY}}, number {{MIN_AMOUNT}}", "fi"), /Symbol €, number 65,40/);
 });
 
 test("preview mode (admin editor): renders posted config, never calls the cart API", () => {

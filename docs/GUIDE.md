@@ -116,11 +116,20 @@ Runtime config fields (all optional except `version`, `tiers`):
 | `autoAdd`, `highestGiftOnly`, `widgetOnly` | gift behaviour (Kite "Advanced settings") |
 | `eligibility` | `{ loggedIn, tags: [], countries: { mode: include\|exclude, codes: [] } }` |
 | `startsAt` / `endsAt` | UTC ISO; storefront hides the bar outside the window |
-| `showHeading`, `remaining`, `complete`, `addLabel` | texts per locale; `{amount}`, Kite `{{MIN_AMOUNT}}` `{{CURRENCY}}` |
+| `showHeading`, `remaining`, `complete`, `addLabel` | texts per locale; placeholders below |
 | `display` | `{ cartPage, sideCart, productPage }` ↔ snippet `location: page\|drawer\|product` |
 | `design` | `{ barFill, barEmpty, text, icon, background, border, textSize, spacingY, paddingX, radius }` → CSS variables |
 | `tiers[]` | `{ id, threshold, thresholds: {CUR: n}, reward, message, label: {loc} }` |
 | `reward` | `{ type: "gift", variantId }` · `{ type: "free_shipping"\|"order_discount", valueType: "percentage"\|"fixed", value }` |
+
+**Text placeholders** (goal labels, heading, remaining/complete texts):
+
+| Placeholder | Renders (fi / en / sv) |
+|---|---|
+| `{amount}` | amount + symbol, placed per locale: `65,40 €` / `€65.40` / `500 kr` (item count in quantity mode) |
+| `{{MIN_AMOUNT}} {{CURRENCY}}` | Kite form, either order: same as `{amount}` |
+| `{{MIN_AMOUNT}}` alone | number only, locale separators: `65,40` |
+| `{{CURRENCY}}` alone | symbol only: `€`, `$`, `kr` |
 
 Only one shipping and one order discount apply (the highest unlocked goal of each); every unlocked gift applies
 (or only the highest with `highestGiftOnly`). Gifts never count toward progress and are excluded from order discounts.

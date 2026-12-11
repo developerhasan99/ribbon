@@ -107,7 +107,7 @@ function LocaleTabs({ locales, children }) {
   );
 }
 
-const PLACEHOLDER_HELP = "{amount} = amount with currency. {{MIN_AMOUNT}} and {{CURRENCY}} also work.";
+const PLACEHOLDER_HELP = "Use {amount} for the goal amount with its currency symbol, placed the way the shopper's language expects (65,40 € · $65.40 · 500 kr). Kite's {{MIN_AMOUNT}} {{CURRENCY}} gives the same result. On their own, {{MIN_AMOUNT}} is just the number and {{CURRENCY}} just the symbol.";
 
 /* ------------------------------------------------------------- color field */
 

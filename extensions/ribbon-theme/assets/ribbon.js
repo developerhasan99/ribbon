@@ -364,13 +364,25 @@
       }).format(cents / 100);
     } catch (e) { return (cents / 100).toFixed(2) + " " + currency; }
   }
-  /** {amount} = formatted amount; {{MIN_AMOUNT}} / {{CURRENCY}} also work. */
+  /** Number alone ("65,40") or symbol alone ("€"), in the storefront locale. */
+  function moneyPart(cents, currency, part) {
+    try {
+      var f = new Intl.NumberFormat(ctx.locale || undefined, {
+        style: "currency", currency: currency, currencyDisplay: "narrowSymbol",
+        minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2,
+      }).formatToParts(cents / 100);
+      if (part === "currency") return f.filter(function (p) { return p.type === "currency"; }).map(function (p) { return p.value; }).join("");
+      return f.filter(function (p) { return /^(integer|group|decimal|fraction|minusSign)$/.test(p.type); }).map(function (p) { return p.value; }).join("");
+    } catch (e) { return part === "currency" ? currency : (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)); }
+  }
+  /** {amount} = amount with currency, placed the local way ("65,40 €", "$65.40", "500 kr").
+   *  Kite's "{{MIN_AMOUNT}} {{CURRENCY}}" (either order) renders the same; alone they give number / symbol. */
   function fill(text, value, currency) {
-    var amount = isQty() ? String(value) : money(value, currency);
-    var bare = isQty() ? String(value) : String(Math.round(value) % 100 ? (value / 100).toFixed(2) : value / 100);
+    var q = isQty(), amount = q ? String(value) : money(value, currency);
     return String(text)
-      .replace(/\{\{\s*MIN_AMOUNT\s*\}\}/g, bare)
-      .replace(/\{\{\s*CURRENCY\s*\}\}/g, isQty() ? "" : currency === "SEK" || currency === "DKK" || currency === "NOK" ? "kr" : currency)
+      .replace(/\{\{\s*MIN_AMOUNT\s*\}\}\s*\{\{\s*CURRENCY\s*\}\}|\{\{\s*CURRENCY\s*\}\}\s*\{\{\s*MIN_AMOUNT\s*\}\}/g, amount)
+      .replace(/\{\{\s*MIN_AMOUNT\s*\}\}/g, q ? String(value) : moneyPart(value, currency, "number"))
+      .replace(/\{\{\s*CURRENCY\s*\}\}/g, q ? "" : moneyPart(value, currency, "currency"))
       .replace(/\{amount\}/g, amount);
   }
   function esc(s) {
