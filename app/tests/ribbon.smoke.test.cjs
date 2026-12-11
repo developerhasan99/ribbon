@@ -134,6 +134,29 @@ test("manual mode still removes gifts that are no longer earned", async () => {
 
 const giftsOf = (h) => h.cart.items.filter((i) => i.properties._ribbon_gift).map((i) => i.properties._ribbon_gift);
 
+test("after-discount basis: line and order discounts from other offers count, Ribbon's own order discount doesn't", async () => {
+  const cfg = { ...CONFIG, basis: "after", tiers: [CONFIG.tiers[0], { id: "od", threshold: 9999, message: "Ribbon 10%", reward: { type: "order_discount", value: 10 } }] };
+  // 600 kr. before discounts, 30% product sale → 420 < 444: no gift.
+  const sale = { ...product(60000), final_line_price: 42000 };
+  const h = boot([sale], { config: cfg });
+  await settle(h);
+  assert.deepEqual(giftsOf(h), []);
+  // 600 kr., 30% order-level discount (180 kr.) → 420: no gift.
+  const h2 = boot([product(60000)], { config: cfg });
+  h2.cart.cart_level_discount_applications = [{ title: "SALE30", total_allocated_amount: 18000 }];
+  await settle(h2);
+  assert.deepEqual(giftsOf(h2), []);
+  // 700 kr. − 30% = 490 ≥ 444: gift added; Ribbon's own order discount is ignored.
+  const h3 = boot([{ ...product(70000), final_line_price: 49000 }], { config: cfg });
+  h3.cart.cart_level_discount_applications = [{ title: "Ribbon 10%", total_allocated_amount: 4900 }];
+  await settle(h3);
+  assert.deepEqual(giftsOf(h3), ["t1"]);
+  // Same carts with basis "before" (default): 600 kr. unlocks.
+  const h4 = boot([sale]);
+  await settle(h4);
+  assert.ok(giftsOf(h4).includes("t1"));
+});
+
 test("quantity progress: gifts unlock by item count", async () => {
   const cfg = { ...CONFIG, progress: "quantity", tiers: [{ id: "q", threshold: 3, reward: CONFIG.tiers[0].reward, label: { da: "Køb {amount} stk" } }] };
   const two = { ...product(1000), quantity: 2 };

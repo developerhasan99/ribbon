@@ -112,7 +112,7 @@ Runtime config fields (all optional except `version`, `tiers`):
 | `version` | must be `1` (anything else → nothing happens) |
 | `enabled` | false when no offer is active (kill switch) |
 | `progress` | `subtotal` (default) or `quantity` |
-| `basis` | `before` (default) / `after` — storefront only; functions always verify before-discount |
+| `basis` | `before` (default) / `after` — storefront only (line + cart-level discounts from other offers, minus Ribbon's own order discount); functions always verify before-discount |
 | `autoAdd`, `highestGiftOnly`, `widgetOnly` | gift behaviour (Kite "Advanced settings") |
 | `eligibility` | `{ loggedIn, tags: [], countries: { mode: include\|exclude, codes: [] } }` |
 | `startsAt` / `endsAt` | UTC ISO; storefront hides the bar outside the window |

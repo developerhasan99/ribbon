@@ -209,7 +209,7 @@ export function GeneralSection({ settings, update, ctx }) {
             titleHidden
             choices={[
               { label: "Before discount", value: "before", helpText: "Full item prices. Easier to reach and verified exactly at checkout." },
-              { label: "After discount", value: "after", helpText: "Item prices after sale and product discounts, as shown in the cart." },
+              { label: "After discount", value: "after", helpText: "Cart total after all other discounts (sales, product and order discounts), as shown in the cart." },
             ]}
             selected={[settings.basis]}
             onChange={([v]) => update({ basis: v })}

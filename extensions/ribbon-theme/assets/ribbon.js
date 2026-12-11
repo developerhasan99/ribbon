@@ -62,15 +62,23 @@
     return config.tiers.slice().sort(function (a, b) { return Number(a.threshold) - Number(b.threshold); });
   }
 
-  /** Progress: non-gift lines. Subtotal "before" = original price, "after" = after line discounts. */
+  /** Progress: non-gift lines. Subtotal "before" = original price, "after" = after line AND order discounts
+   *  (other than Ribbon's own order discount, which would otherwise re-lock the tier that granted it). */
   function progress(cart) {
-    var t = 0;
+    var t = 0, after = !isQty() && config.basis === "after";
     cart.items.forEach(function (i) {
       if (giftTierOf(i)) return;
       if (isQty()) t += i.quantity;
-      else t += config.basis === "after" ? (i.final_line_price != null ? i.final_line_price : i.original_line_price) : i.original_line_price;
+      else t += after ? (i.final_line_price != null ? i.final_line_price : i.original_line_price) : i.original_line_price;
     });
-    return t;
+    if (after) {
+      var own = {};
+      config.tiers.forEach(function (x) { if (x.reward && x.reward.type === "order_discount") own[x.message || "Rabatt"] = 1; });
+      (cart.cart_level_discount_applications || []).forEach(function (a) {
+        if (!own[a.title]) t -= a.total_allocated_amount || 0;
+      });
+    }
+    return Math.max(0, t);
   }
 
   function currencyOf(cart) { return cart.currency || ctx.currency; }
